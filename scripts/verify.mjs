@@ -103,6 +103,12 @@ const parts=[...portable.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
 assert.equal(parts.length,1);
 const code=parts[0][1];
 new Script(code, {filename:'AltAmino.html'});
+// Every packaged icon must appear exactly once and in portable build order.
+const icons = [...code.matchAll(/["']\/apk\/([\w.-]+\.(?:png|gif))["']:["']data:image\/(?:png|gif);base64,/g)].map(m=>m[1]);
+const expectedIcons = (await readdir('public/apk')).filter(name=>/\.(png|gif)$/.test(name));
+assert.deepEqual(icons.slice().sort(),expectedIcons.sort());
+const order = icons.map(name=>name.toUpperCase());
+assert.deepEqual(order,order.slice().sort(),'Ordem instável dos ícones da edição portátil');
 assert(portable.includes("script-src 'sha256-"+sha(code,'base64')+"'"));
 assert(!/<(?:link|script)\b[^>]*\s(?:href|src)="(?!data:)/i.test(portable));
 assert(portable.includes('data:font/ttf;base64,') && portable.includes('data:image/gif;base64,'));

@@ -12,7 +12,16 @@ function notices() {
     name + '\n\n' + read('node_modules/' + name + '/LICENSE'))].join('\n\n');
 }
 function portableAssets() {
-  const files = readdirSync('public/apk').filter(name => /\.(png|gif)$/.test(name)).map(name => '/apk/' + name);
+  // Directory order differs between NTFS and Linux. Keep the same ASCII order
+  // as the published ZIP so the inline script, CSP hash and archive are stable.
+  const files = readdirSync('public/apk')
+    .filter(name => /\.(png|gif)$/.test(name))
+    .sort((a, b) => {
+      const left = a.toUpperCase(), right = b.toUpperCase();
+      if (left !== right) return left < right ? -1 : 1;
+      return a === b ? 0 : a < b ? -1 : 1;
+    })
+    .map(name => '/apk/' + name);
   files.push('/altamino-oficial-pt.png');
   return Object.fromEntries(files.map(path => [path,
     'data:image/' + (path.endsWith('.gif') ? 'gif' : 'png') + ';base64,' + readFileSync('public' + path).toString('base64')]));
