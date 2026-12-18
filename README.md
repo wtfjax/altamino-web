@@ -1,10 +1,16 @@
-# AltAmino Web v1.4.0
+# AltAmino Web v1.5.0
 
 Cliente independente para ler comunidades, navegar em perfis e conversar pelo PC. A edição portátil e o site estático acessam o AltAmino pela internet. Não é necessário hospedar uma API própria nem configurar tokens do GitHub, da Vercel ou do AltAmino.
 
 ## Comece por aqui
 
+- **[Abrir o AltAmino Web](https://altamino-web.vercel.app/)**. Entre com a conta do aplicativo ou escolha **Continuar sem entrar** para explorar o conteúdo público. O botão **Entrar** continua disponível. Cada aba tem a própria sessão.
+- **[Abrir os chats](https://altamino-web.vercel.app/#chats)**. Se houver uma chamada ao abrir a conversa, escolha **Só ouvir**, **Quero falar** ou **Continuar só no chat**. O convite oferece a extensão para computador. Com a versão 1.5.0 instalada e acesso ao site permitido, os botões **Ouvir** e **Falar** aparecem na conversa e o convite de instalação deixa de aparecer. A extensão pede login na própria aba. A sala pode exigir autorização para falar.
+- **[Baixar para Chrome](https://github.com/wtfjax/altamino-web/releases/download/v1.5.0/AltAmino-Chrome.zip)** ou **[baixar para Firefox](https://github.com/wtfjax/altamino-web/releases/download/v1.5.0/AltAmino-Firefox.zip)**. Os pacotes de teste exigem [instalação manual](reference/EXTENSAO.md). Confira a [versão publicada e os arquivos de verificação](https://github.com/wtfjax/altamino-web/releases/tag/v1.5.0).
 - **PC**. Baixe [AltAmino-portatil.zip](docs/AltAmino-portatil.zip), extraia e abra **AltAmino.html** no navegador. Basta este arquivo para usar a interface. A conta e o chat exigem internet. Sua sessão termina quando você sai, fecha ou atualiza a aba.
+
+## Hospedagem e chamadas
+
 - **GitHub Pages**. Com o repositório no GitHub, em Settings → Pages, escolha Deploy from a branch, a branch *main* e a pasta */docs*. O site usa caminhos relativos, inclusive em um endereço com o nome do projeto. A consulta pública fica disponível sem login. O botão **Usar conta** oferece a edição portátil. O [GitHub desaconselha a coleta de senhas no Pages](https://docs.github.com/pt/pages/getting-started-with-github-pages/github-pages-limits).
 - **Site com login e chat**. Importe a raiz do projeto na Vercel ou sirva o conteúdo de *dist-static* em uma hospedagem HTTPS confiável. O arquivo *vercel.json* define o comando e a pasta de saída. As senhas vão diretamente ao AltAmino. Quem controla os arquivos publicados também controla a página de login. Escolha uma hospedagem em que confia.
 - **Chamadas no PC**. Há uma [extensão experimental para Chrome](docs/AltAmino-Chrome.zip) e uma [para Firefox](docs/AltAmino-Firefox.zip). Leia as [instruções de instalação e de teste](reference/EXTENSAO.md). A extensão abre o cliente inteiro em sua própria aba, com login separado. O objetivo é usar salas LiveKit sem servidor do projeto. O teste com uma conta e outro participante no Android ainda está pendente.
@@ -22,6 +28,7 @@ Para usar o modo local opcional, instale [Node.js 22.12 ou superior](https://nod
 | v1.2.0 | Posts, perfis, chat vertical, arte e controles de chamada. Fontes do pacote 0.5.0. |
 | v1.3.0 | Site estático, GitHub Pages e edição portátil. |
 | v1.4.0 | Extensões experimentais para chamadas no PC e leitura de codecs WebRTC. |
+| v1.5.0 | Site na Vercel, login opcional na abertura e convite em chats com chamada ativa. Integração da extensão com o site e abertura da conversa escolhida. |
 
 As versões são marcos do Git reconstruídos a partir dos arquivos disponíveis. As datas do Git registram a recuperação. A numeração foi padronizada e os arquivos gerados podem ser recriados nas versões com os fontes completos.
 

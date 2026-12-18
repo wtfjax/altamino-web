@@ -58,20 +58,22 @@ for(const target of ['Chrome','Firefox']) {
   for(const dir of ['docs','dist-static'])assert.equal(sha(await readFile(dir+'/'+name)),sha(zip));
   const files=unzipSync(zip);
   const entries=Object.keys(files);
-  for(const f of ['manifest.json','launcher.js','index.html','AVISOS.txt','PRIVACIDADE.txt','LEIA-ME.txt','icone128.png'])
+  for(const f of ['manifest.json','launcher.js','site.js','index.html','AVISOS.txt','PRIVACIDADE.txt','LEIA-ME.txt','icone128.png'])
     assert(files[f] && files[f].length>80,f);
   assert(entries.every(f=>/^[\w./-]+$/.test(f)&&!f.includes('..')&&!f.startsWith('/')&&!/\.map$|AgoraRTC|(^|\/)(node_modules|api|server|\.env)(\/|$)/i.test(f)));
   const manifest=JSON.parse(strFromU8(files['manifest.json']));
   assert.equal(manifest.version,pkg.version);
   assert.equal(manifest.manifest_version,3);
-  assert.equal(manifest.content_scripts,undefined);
+  const site='https://altamino-web.vercel.app/*';
+  assert.deepEqual(manifest.content_scripts,[{matches:[site],js:['site.js'],run_at:'document_start',all_frames:false}]);
+  assert.equal(strFromU8(files['site.js']),(await string('extension/site.js')).replace(/\r\n?/g,'\n'));
   assert.equal(manifest.externally_connectable,undefined);
   assert.equal(manifest.web_accessible_resources,undefined);
   assert.deepEqual(manifest.host_permissions,[
     'https://service.altamino.top/*','https://media.altamino.top/*',
-    'wss://ws1.altamino.top/*','wss://ws2.altamino.top/*','wss://ws3.altamino.top/*'
+    'wss://ws1.altamino.top/*','wss://ws2.altamino.top/*','wss://ws3.altamino.top/*',site
   ]);
-  assert.deepEqual(manifest.permissions,target==='Chrome'?['declarativeNetRequestWithHostAccess']:['webRequest','webRequestBlocking']);
+  assert.deepEqual(manifest.permissions,target==='Chrome'?['declarativeNetRequestWithHostAccess','scripting']:['webRequest','webRequestBlocking','scripting']);
   const policy=manifest.content_security_policy.extension_pages;
   assert(policy.includes("script-src 'self'; worker-src 'self';")&&policy.includes("frame-ancestors 'none'")&&!policy.includes("unsafe-eval"));
   const icon=Buffer.from(files[manifest.icons[128]]);

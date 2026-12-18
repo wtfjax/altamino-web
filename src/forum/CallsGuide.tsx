@@ -1,16 +1,15 @@
 import { useState } from 'react';
-import { Download, Headphones, Mic, Radio, ShieldCheck } from 'lucide-react';
+import { ExternalLink, Headphones, Mic, Radio } from 'lucide-react';
 import { api } from '../api';
-import { extension, portable } from '../runtime';
+import { extension } from '../runtime';
+import { ExtensionDownload, useCallExtension } from './CallInvite';
 import { Dialog, Spinner, useForum } from './shared';
 
 export default function CallsGuide({ close }: { close: () => void }) {
   const { profile, chat } = useForum();
-  const [firefox, setFirefox] = useState(/Firefox\//.test(navigator.userAgent));
+  const addon = useCallExtension();
   const [testing, setTesting] = useState(false);
   const [notice, setNotice] = useState('');
-  const name = firefox ? 'Firefox' : 'Chrome';
-  const zip = 'AltAmino-' + name + '.zip';
   async function check() {
     if (!profile || testing) return;
     setTesting(true);
@@ -41,27 +40,12 @@ export default function CallsGuide({ close }: { close: () => void }) {
       <button type="button" className="aa-pill aa-primary aa-block" onClick={() => {close();chat();}}>
         <Mic size={17}/>{profile ? 'Abrir chats' : 'Entrar para abrir chats'}
       </button>
-    </> : <>
-      <p>Para testar voz e vídeo, abra o AltAmino pela extensão. Ela roda em uma aba própria e pede outro login. A conversa por texto continua disponível na edição com conta.</p>
-      <div className="aa-guide-switch" role="group" aria-label="Escolha seu navegador">
-        <button aria-pressed={!firefox} onClick={() => setFirefox(false)}>Chrome</button>
-        <button aria-pressed={firefox} onClick={() => setFirefox(true)}>Firefox</button>
-      </div>
-      <ol className="aa-portable-steps">
-        <li>{portable || import.meta.env.DEV ? <>No pacote do projeto, extraia <b>docs/{zip}</b>.</> : <>Baixe e extraia <b>{zip}</b>.</>}</li>
-        {firefox ? <>
-          <li>Abra <code>about:debugging</code> e escolha <b>Este Firefox</b>.</li>
-          <li>Use <b>Carregar extensão temporária</b> e selecione <code>manifest.json</code>. Repita após reiniciar o Firefox.</li>
-        </> : <>
-          <li>Abra <code>chrome://extensions</code> e ative o <b>Modo do desenvolvedor</b>.</li>
-          <li>Escolha <b>Carregar sem compactação</b> e selecione a pasta que contém <code>manifest.json</code>.</li>
-        </>}
-        <li>Clique no ícone da extensão, entre na sua conta e abra uma sala em <b>Chats</b>.</li>
-      </ol>
-      {!portable && !import.meta.env.DEV && <a className="aa-pill aa-primary aa-block" download={zip} href={'./'+zip}>
-        <Download size={17}/>Baixar para {name}
-      </a>}
-      <p className="aa-guide-note"><ShieldCheck size={18}/>Pacote de teste independente, sem assinatura de loja. Use uma cópia de confiança. A comunicação com Android ainda precisa de validação.</p>
+    </> : addon === 'ready' ? <>
+      <p>Extensão conectada. Em um chat com chamada, escolha <b>Ouvir</b> ou <b>Falar</b>. A extensão abre a conversa em uma aba com login próprio.</p>
+      <button type="button" className="aa-pill aa-primary aa-block" data-aa-calls=""><ExternalLink size={17}/>Abrir extensão</button>
+    </> : addon === 'checking' ? <Spinner/> : <>
+      <p>Para testar voz e vídeo, instale a extensão do AltAmino Web. Ela abre uma aba com login próprio. Você pode continuar conversando por texto sem instalar nada.</p>
+      <ExtensionDownload/>
     </>}
   </Dialog>;
 }

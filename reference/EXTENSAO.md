@@ -2,6 +2,15 @@
 
 A extensão abre o AltAmino em uma aba própria. O login acontece nessa aba. Ela não se conecta a uma página do GitHub nem compartilha a sessão com o site aberto. Você precisa de internet e de uma conta aceita pelo AltAmino. Esta é uma versão de teste independente, sem assinatura de loja.
 
+## Entrar pelo site
+
+1. No [AltAmino Web](https://altamino-web.vercel.app/#chats), abra uma conversa. O convite aparece uma vez na entrada se a sala tiver uma chamada ativa. **Continuar só no chat** fecha a janela. O botão **Entrar** na faixa da chamada permite reabrir as opções.
+2. Escolha **Só ouvir** ou **Quero falar**. Baixe e instale o pacote do seu navegador. Se já usava a versão 1.4.0, atualize os arquivos para ter a integração com o site.
+3. Permita o acesso da extensão a **altamino-web.vercel.app**. Ao voltar à conversa, procure **Ouvir** e **Falar** no lugar do convite. Se o navegador não detectar a instalação, confira se a extensão está ativa e se tem acesso ao site. Você também pode abrir a extensão pelo ícone. Recarregar o site encerra a sessão dessa aba.
+4. Escolha **Ouvir** ou **Falar** e entre na conta na nova aba. A extensão confere se a conta já participa da conversa. Você decide quando entrar na chamada, inicialmente com o microfone desligado. A opção **Falar** mostra como pedir a palavra e respeita as permissões da sala.
+
+A integração automática funciona no endereço da Vercel acima. Em outras hospedagens e na edição portátil, use o ícone da extensão e escolha a conversa manualmente.
+
 ## Instalar e testar
 
 - **Chrome para PC, a partir do 121**. Extraia [AltAmino-Chrome.zip](../docs/AltAmino-Chrome.zip) em uma pasta permanente. Em **chrome://extensions**, ative o modo do desenvolvedor, escolha **Carregar sem compactação** e selecione a pasta que contém *manifest.json*. [Instruções do Chrome](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked).
@@ -26,7 +35,7 @@ O navegador da pessoa executa a extensão e entrega os campos de sessão na aber
 
 - **Chrome** usa [uma regra de sessão](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest) que exige a URL completa, a origem da extensão, a aba e o tipo WebSocket. O canal de limpeza aceita apenas a aba interna. Ele não recebe a senha nem a identificação de sessão.
 - **Firefox** usa [um filtro de abertura](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/webRequest/onBeforeSendHeaders) com validação de endereço, documento, aba e tipo. O filtro fornece os campos uma única vez.
-- Os pedidos de acesso cobrem somente o serviço HTTPS, as mídias HTTPS e os três endereços seguros de conexão do AltAmino. A extensão não pede acesso geral à navegação e não injeta scripts em páginas. Veja a [política de privacidade](../PRIVACY.md).
+- As permissões cobrem o serviço e as mídias do AltAmino, os três endereços seguros de conexão e o site **altamino-web.vercel.app**. O script de integração atua na página principal desse domínio, inclusive nas abas já abertas durante a instalação. Ele sinaliza a presença da extensão e recebe cliques nos botões de abertura. O destino aceita apenas a comunidade, a conversa e a opção de participação. Veja a [política de privacidade](../PRIVACY.md).
 - O tráfego de mídia usa o [SDK LiveKit para navegador](https://github.com/livekit/client-sdk-js/tree/v2.26.3) e WebRTC. O aplicativo Android inclui componentes LiveKit e Agora. O [servidor público](https://github.com/altamino/websocket/blob/7fcd897693325ae655be51d1827d2eea84aeaa68/helpers/agora.py) também inclui uma implementação Agora. Uma sala que forneça só uma credencial Agora precisa do aplicativo ou de outra edição compatível. A extensão recusa esse formato e sai da sala.
 - O formato de uma nota de voz no chat é uma escolha separada. A implementação do cliente web usa AAC-LC quando o navegador oferece suporte.
 

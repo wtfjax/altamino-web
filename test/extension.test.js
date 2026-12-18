@@ -25,7 +25,8 @@ function listener(){
 }
 function chromeApi(){
   const rules=new Map(), changes=[],ports=[];
-  const api={runtime:{id:'c'.repeat(32),getURL:path=>origin+path,connect:({name})=>{
+  const api={runtime:{id:'c'.repeat(32),getURL:path=>origin+path,
+    getManifest:()=>manifest('Chrome','1.5.0'),onInstalled:listener(),onMessage:listener(),connect:({name})=>{
     assert.equal(name,'aa-handshake');
     const port={onMessage:listener(),onDisconnect:listener(),disconnect(){this.disconnected=true;this.onDisconnect.fire();}};
     ports.push(port);
@@ -39,13 +40,15 @@ function chromeApi(){
   return {api,rules,changes,ports};
 }
 
-test('Dois pacotes independentes, sem permissões de navegação, páginas externas ou código remoto',()=>{
+test('Os dois pacotes reconhecem apenas o site publicado, sem histórico, cookies ou código remoto',()=>{
   for(const name of ['Chrome','Firefox']) {
-    const m=manifest(name,'1.4.0');
+    const m=manifest(name,'1.5.0');
+    const site='https://altamino-web.vercel.app/*';
     assert.equal(m.manifest_version,3);
-    assert.deepEqual(m.host_permissions,['https://service.altamino.top/*','https://media.altamino.top/*',...socketOrigins]);
-    assert.deepEqual(m.permissions,name==='Chrome'?['declarativeNetRequestWithHostAccess']:['webRequest','webRequestBlocking']);
-    for (const key of ['content_scripts','externally_connectable','web_accessible_resources','optional_permissions']) assert.equal(m[key],undefined);
+    assert.deepEqual(m.host_permissions,['https://service.altamino.top/*','https://media.altamino.top/*',...socketOrigins,site]);
+    assert.deepEqual(m.content_scripts,[{matches:[site],js:['site.js'],run_at:'document_start',all_frames:false}]);
+    assert.deepEqual(m.permissions,name==='Chrome'?['declarativeNetRequestWithHostAccess','scripting']:['webRequest','webRequestBlocking','scripting']);
+    for (const key of ['externally_connectable','web_accessible_resources','optional_permissions']) assert.equal(m[key],undefined);
     assert.match(m.content_security_policy.extension_pages,/script-src 'self'; worker-src 'self';/);
     assert.doesNotMatch(JSON.stringify(m),/unsafe-eval|<all_urls>|tabs|cookies|storage/);
   }
@@ -181,6 +184,7 @@ async function fixture(t,{provider='livekit',allowLogin=true}={}){
     fetchImpl:async url=>{
       if(url.endsWith('/auth/login'))return Response.json({sid:'unit-test-only',userProfile:{uid:'demo',nickname:'Teste'}});
       if(url.endsWith('/chat/thread/general'))return Response.json({thread:{...address,membershipStatus:1,extensions:{channelType:1}}});
+      if(url.endsWith('/chat/thread/locked'))return Response.json({thread:{...address,threadId:'locked',membershipStatus:0}});
       throw Error('Unexpected endpoint');
     },
   });
@@ -191,6 +195,20 @@ async function fixture(t,{provider='livekit',allowLogin=true}={}){
   csrf=login.data.csrf;
   return {worker,send,login,controls,events,commands,rules,changes,ws:()=>socket,address};
 }
+test('Abrir uma conversa vinda do site verifica a conta, a comunidade e a participação sem entrar na chamada',async t=>{
+  const {worker,commands,controls,send}=await fixture(t);
+  const read=(thread='general',ndcId=0)=>worker.request({path:'/rtc/linked-chat/'+thread+'?ndcId='+ndcId});
+  const result=await read();
+  assert.equal(result.status,200);
+  assert.equal(result.data.chat.threadId,'general');
+  assert.equal(result.data.chat.extensions.channelType,1);
+  assert.equal((await read('locked')).status,403);
+  assert.equal((await read('general',88)).status,403);
+  assert.deepEqual(commands,[]);
+  assert.deepEqual(controls,[]);
+  await send('/auth/logout');
+  assert.equal((await read()).status,401);
+});
 test('Extensão com conta simulada passa por login, conexão, resposta de controle, presença, entrada, saída e logout',async t=>{
   const {worker,send,login,controls,events,commands,rules,changes,ws,address}=await fixture(t);
   assert.equal(login.status,200);

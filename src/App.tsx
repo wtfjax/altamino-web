@@ -1,10 +1,12 @@
 import { encodeVoice } from './direct-voice';
 import { artwork, direct, extension, calls } from './runtime';
-import { Fragment, type ReactNode, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { Fragment, type ReactNode, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { ArrowDown, ArrowRight, Check, ChevronDown, ChevronRight, Compass, Globe2, Info, Leaf, LoaderCircle, LogOut, Menu, MessageCircle, Moon, Plus, Link2, Reply, Search, Settings2, ShieldCheck, Sun, Users, X } from 'lucide-react';
 import { api, ApiError, safeUrl } from './api';
 import { NewChat } from './forum/NewChat';
 import { useForum } from './forum/shared';
+import { WebCallBar } from './forum/CallInvite';
+import { readCallLink } from './call-link.js';
 import { RoomDetails, TipDialog, InviteMembers } from './RoomTools';
 import { VoiceNote } from './VoiceNote';
 import { Coins } from './BrandIcons';
@@ -80,6 +82,13 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
   }
   const [chats, setChats] = useState<Chat[]>([]);
   const [activeChat, setActiveChat] = useState<Chat | null>(null);
+  const [linkedRoom, setLinkedRoom] = useState(() => extension ? readCallLink(location.hash) : null);
+  const [speakerHint, setSpeakerHint] = useState('');
+  // The first live status must be fresh. A cached sidebar row or an old
+  // "call started" message isn't enough to interrupt someone with a popup.
+  const visit = useMemo(() => !calls && visible && activeChat ? { ndcId, threadId: activeChat.threadId } : null,
+    [visible, ndcId, activeChat?.threadId]);
+  const [checkedVisit, setCheckedVisit] = useState<{ visit: typeof visit; live: boolean }>();
   const [messages, setMessages] = useState<Message[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [nextPageToken, setNextPageToken] = useState<string | null>(null);
@@ -183,6 +192,24 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
   }, []);
 
   useEffect(() => { onCallChange(Boolean(call)); }, [call, onCallChange]);
+  useEffect(() => {
+    if (!extension || !linkedRoom) return;
+    history.replaceState(null, '', '#chats');
+    if (!visible || activeChat || target || listScope !== null) { setLinkedRoom(null); return; }
+    const { ndcId: scopeId, threadId, intent } = linkedRoom;
+    const controller = new AbortController();
+    api<{ chat: Chat }>('/rtc/linked-chat/' + encodeURIComponent(threadId) + '?ndcId=' + scopeId, { signal: controller.signal })
+      .then(({ chat }) => {
+        if (controller.signal.aborted || activeRef.current) return;
+        if (chat.threadId !== threadId || (chat.ndcId != null && chat.ndcId !== scopeId)) throw new Error();
+        selectChat(chat, scopeId);
+        if (!roomDescription(chat.extensions?.channelType)) showNotice('A chamada já terminou. O chat continua disponível.');
+        else if (intent === 'speak') setSpeakerHint(scopeId + ':' + threadId);
+      })
+      .catch(() => { if (!controller.signal.aborted) showNotice('Não foi possível abrir essa sala. Confira a conta e selecione a conversa na lista.'); })
+      .finally(() => { if (!controller.signal.aborted) setLinkedRoom(null); });
+    return () => controller.abort();
+  }, [linkedRoom, visible, activeChat, target, listScope, showNotice]);
   useEffect(() => { if (notice) { const timer = setTimeout(() => setNotice(''), 7000); return () => clearTimeout(timer); } }, [notice]);
   useEffect(() => {
     if (!visible || !settings && !communityPicker && !callMode && !presenterConfirm && !linkDialog) return;
@@ -336,6 +363,8 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
       try {
         const state = await api<{ thread: Chat; channelType: number; participants: ChannelUser[] }>(`/chats/${encodeURIComponent(threadId)}/presence`, { method: 'POST', body: { ndcId: scopeId }, signal: controller.signal });
         if (controller.signal.aborted || activeRef.current?.threadId !== threadId || ndcRef.current !== scopeId) return;
+        if (visit) setCheckedVisit(previous => previous?.visit === visit ? previous :
+          { visit, live: Boolean(roomDescription(state.channelType)) });
         setRoomUsers(state.participants);
         setActiveChat(current => current?.threadId === threadId ? { ...current, ...state.thread, extensions: { ...current.extensions, ...state.thread.extensions, channelType: state.channelType } } : current);
         setChats(old => old.map(chat => chat.threadId === threadId ? { ...chat, extensions: { ...chat.extensions, channelType: state.channelType } } : chat));
@@ -345,7 +374,7 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
     void refreshPresence();
     const interval = setInterval(() => void refreshPresence(), 20000);
     return () => { controller.abort(); clearInterval(interval); };
-  }, [activeChat?.threadId, ndcId, profile, connected, roomRefresh, visualRevision, showNotice]);
+  }, [activeChat?.threadId, ndcId, profile, connected, roomRefresh, visualRevision, showNotice, visit]);
 
   useEffect(() => {
     let cancelled = false;
@@ -490,6 +519,7 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
       showNotice('Saia da apresentação atual antes de trocar de chat.'); return;
     }
     if (chat.threadId !== activeChat?.threadId || scopeId !== ndcId) {
+      setSpeakerHint('');
       listen(null); setListenError(''); setPresenterConfirm(false); setDetail(false); setMessages([]);
     }
     setNdcId(scopeId); setStickerPicker(false); setInputMenu(false);
@@ -777,7 +807,8 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
         <button className="icon-button native-chat-settings" title="Sobre a conversa" aria-label="Sobre a conversa"
           aria-expanded={detailsOpen} onClick={() => wide ? setWideDetails(!wideDetails) : setDetail(!detail)}><ApkIcon name="ic_chat_setting"/></button>
       </header>
-        {!calls && roomActivity && <div className="native-announcement"><ApkIcon name="ic_rtc_join_audio"/><span>{roomActivity.label} · Use o aplicativo ou veja “Chamadas no PC” no ícone de fones.</span></div>}
+        {visit && <WebCallBar key={key} ndcId={ndcId} threadId={activeChat.threadId} title={titleOf(activeChat)}
+          activity={roomActivity} initialLive={checkedVisit?.visit === visit ? checkedVisit.live : undefined}/>}
         {activeChat.extensions?.pinAnnouncement && activeChat.extensions.announcement && <div className="native-announcement"><ApkIcon name="ic_chat_announcement" /><span>{activeChat.extensions.announcement}</span></div>}
         {thisCall?.mode === 'voice' ? <NativeCallHeader users={presence} organizer={activeChat.author || members.find(m => m.uid === activeChat.uid)}
           speakingIds={speakingIds} mutedIds={mutedIds} connected={mediaReady} error={listenError}
@@ -788,7 +819,8 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
               liveRoom.mode === 'video' ? 'ic_rtc_channel_type_video' : 'ic_rtc_channel_type_voice'}/></span>
             <div className="active-call-description"><strong>{liveRoom.label}</strong>
               <span>{listenError || (thisCall ? !mediaReady ? 'Conectando…' : thisCall.audience ? remoteAudioAvailable ? 'Ouvindo' : 'Aguardando áudio' :
-                microphoneEnabled ? 'Microfone ligado' : 'Microfone desligado' : listening ? 'Conectando…' : 'Entre como ouvinte, com o microfone desligado.')}</span></div>
+                microphoneEnabled ? 'Microfone ligado' : 'Microfone desligado' : listening ? 'Conectando…' : speakerHint === key ?
+                  'Entre como ouvinte. Depois, toque no microfone para pedir a palavra.' : 'Entre como ouvinte, com o microfone desligado.')}</span></div>
             <div className="active-call-avatars">{liveUsers.slice(0, 3).map(user => <Avatar key={user.userProfile?.uid || user.channelUid}
               name={user.userProfile?.nickname || 'Participante'} profile={user.userProfile}/>)}</div>
             {thisCall && <button className="button secondary small" onClick={() => setCallMinimized(!callMinimized)}>{callMinimized ? 'Ver sala' : 'Minimizar'}</button>}

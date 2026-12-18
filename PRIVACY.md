@@ -10,7 +10,11 @@ O site busca novas mensagens periodicamente quando a conversa está visível. Ao
 
 ## Extensão experimental para PC
 
-O ícone abre o cliente em uma aba própria. A extensão usa um novo login e não consulta o histórico, outras páginas, cookies nem sessões do aplicativo ou do site. Ao usar a conta, você envia ao AltAmino os dados de autenticação e as ações que escolhe, como pesquisas, mensagens, publicação de conteúdo e uso da carteira. Não há formulário de pagamento por cartão. A política do próprio serviço rege esses dados.
+O ícone abre o cliente em uma aba própria. A extensão usa um novo login. Ao usar a conta, você envia ao AltAmino os dados de autenticação e as ações que escolhe, como pesquisas, mensagens, publicação de conteúdo e uso da carteira. Não há formulário de pagamento por cartão. A política do próprio serviço rege esses dados.
+
+Em https://altamino-web.vercel.app/ a extensão responde ao teste de disponibilidade da página. Isso permite esconder o convite de instalação. Ao instalar ou atualizar, a extensão procura as abas abertas desse endereço e ativa nelas a mesma integração. Ela não lê campos de login, mensagens nem cookies da página. Não há um marcador permanente de instalação no site.
+
+Ao clicar em **Ouvir** ou **Falar**, o navegador abre a aba da extensão com os identificadores da comunidade e da conversa e a opção escolhida no fragmento do endereço. O navegador pode guardar esse endereço no histórico. A extensão remove o fragmento específico da sala ao abrir os chats após o login. A sessão do site fica separada. A conta da extensão precisa participar da conversa. Você ainda confirma a entrada na chamada e decide quando usar o microfone. O botão de download abre o GitHub, que recebe a solicitação do arquivo.
 
 As permissões cobrem o serviço e as mídias do AltAmino e os três endereços seguros de conexão ao vivo. A extensão usa a identificação da sessão durante a abertura de um WebSocket de sua própria aba. O Chrome aplica uma regra de sessão em memória para uma única URL, aba e origem. O Firefox usa um filtro temporário para o mesmo fim. O cliente pede a remoção ao abrir, desistir ou falhar. Em uma falha do navegador, fechar o navegador por completo encerra eventuais regras de sessão restantes.
 

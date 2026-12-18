@@ -40,11 +40,13 @@ export function Login({ close, success }: { close: () => void; success: (a: Auth
       'Para proteger sua conta, abra este site pelo endereço seguro que começa com https://.'}</p>}
     <button className="aa-link" onClick={close}>Continuar sem entrar</button>
   </Dialog>;
-  return <Dialog label="Entrar no AltAmino" close={close} locked={busy} className="aa-login">
-    <img className="aa-dialog-logo" src={artwork('/altamino-oficial-pt.png')} width="52" height="52" alt=""/>
-    <h2>Entrar no AltAmino</h2>
-    {extension && <p><strong>Extensão experimental</strong> · As chamadas LiveKit dependem das permissões do navegador e da sala. O login é separado do site.</p>}
-    <p>{direct ? 'Use a mesma conta do aplicativo. Ao fechar ou recarregar esta aba, você sai da conta.' : 'Use a mesma conta do aplicativo.'}</p>
+  return <Dialog label="Entrar no AltAmino" close={close} locked={busy} className="aa-login aa-sign-in">
+    <div className="aa-login-header">
+      <img className="aa-dialog-logo" src={artwork('/altamino-oficial-pt.png')} width="54" height="54" alt=""/>
+      <div><small>{extension ? 'EXTENSÃO DE CHAMADAS' : 'ALTAMINO WEB'}</small><h2>Entrar no AltAmino</h2></div>
+    </div>
+    <p>{extension ? 'Entre de novo nesta aba para acessar as chamadas. Sua sessão do site fica separada.' :
+      'Use sua conta do aplicativo para conversar, comentar e acompanhar suas comunidades.'}</p>
     <form className="aa-form" onSubmit={e => void submit(e)}>
       <label>E-mail<input name="email" type="email" autoComplete="username" maxLength={254} placeholder="voce@exemplo.com" required disabled={busy}/></label>
       <div className="aa-password">
@@ -56,8 +58,10 @@ export function Login({ close, success }: { close: () => void; success: (a: Auth
       {error && <Failure message={error}/>}
       <button className="aa-pill aa-primary aa-block" type="submit" disabled={busy}>{busy && <Spinner/>}{busy ? 'Entrando…' : 'Entrar'}</button>
     </form>
-    <small className="aa-security"><LockKeyhole size={16}/>Este cliente independente envia a senha ao AltAmino para autenticar e não a armazena.</small>
-    <button className="aa-link" onClick={close} disabled={busy}>Continuar sem entrar</button>
+    <button type="button" className="aa-pill aa-block aa-guest" onClick={close} disabled={busy}>Continuar sem entrar</button>
+    <small className="aa-security"><LockKeyhole size={16}/>{direct ?
+      'Cliente independente. A senha vai direto ao AltAmino. Fechar ou recarregar a aba encerra a sessão.' :
+      'Cliente independente. O servidor local usa a senha só para entrar e não a salva.'}</small>
   </Dialog>;
 }
 
@@ -232,6 +236,7 @@ export function Info({ page, close }: { page: 'about' | 'privacy' | 'profile'; c
         'A senha vai diretamente ao AltAmino. A sessão fica na memória desta aba por até oito horas. Sair, fechar ou atualizar a aba remove a sessão deste navegador.' :
         'O servidor local mantém sua sessão em memória. A senha só é usada para entrar. Sair da conta encerra a sessão local.'}</p>
       {extension && <p>Para receber eventos e participar de chamadas, a extensão usa a identificação da sessão ao conectar a própria aba ao AltAmino. A autorização temporária é retirada ao abrir a conexão ou se a tentativa falhar.</p>}
+      {(extension || location.origin === 'https://altamino-web.vercel.app') && <p>O site reconhece a extensão para ocultar o convite de instalação. Ao clicar em Ouvir ou Falar, a aba da extensão recebe os identificadores da comunidade e da conversa e o modo escolhido. Ela pede um login próprio. Abrir o chat não liga o microfone.</p>}
       <p>O navegador guarda suas preferências de tema, idioma, visualização e os links dos posts públicos que você salvar. Esses links ficam disponíveis a quem usar este navegador.</p>
       <p>Os dados, as imagens e as ações vêm do serviço AltAmino. {canSignIn && 'Seus posts, comentários e mensagens são reais.'} {calls && 'As chamadas só começam quando você escolhe participar.'}</p>
       {canSignIn && <><p>O saldo de Amino Coins é compartilhado entre comunidades. A loja mostra o valor antes da confirmação. Compras e alterações de aparência ficam na sua conta.</p>

@@ -1,7 +1,7 @@
 import { RealtimeClient } from '../server/realtime.js';
 import { registerRtc } from '../server/rtc-routes.js';
 import { ServiceError } from '../server/http-client.js';
-import { safePacket } from '../server/chat-model.js';
+import { safePacket, safeThread } from '../server/chat-model.js';
 import { BrowserClient } from '../direct/client.js';
 import { createService } from '../direct/service.js';
 import { workerSockets } from './socket.js';
@@ -35,6 +35,14 @@ export function extensionService({post,allowLogin,fetchImpl,guestFactory}) {
   }
   function addRoutes(app,session) {
     registerRtc(app,session);
+    // A navigation from the site can only open a chat this independent
+    // session already belongs to. No invitations, joins or new memberships.
+    app.get('/api/rtc/linked-chat/:id',session,async (req,res)=>{
+      const ndcId=Number(req.query.ndcId);
+      const {thread}=await BrowserClient.prototype.watchThread.call(req.session.client,{ndcId,threadId:req.params.id});
+      if(thread.ndcId!=null && thread.ndcId!==ndcId) throw new ServiceError('Esta sala pertence a outra comunidade.',403);
+      res.json({chat:safeThread(thread)});
+    });
     app.post('/api/rtc/check',session,async (req,res)=>{
       await req.session.client.rpc('ping');
       res.json({ok:true});

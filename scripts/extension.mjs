@@ -32,6 +32,7 @@ for(const source of (await readdir(dir,{recursive:true})).sort()) {
 }
 files['AVISOS.txt']=strToU8(await notices());
 files['launcher.js']=strToU8(await read('extension/launcher.js'));
+files['site.js']=strToU8(await read('extension/site.js'));
 files['icone128.png']=await readFile('extension/icone128.png');
 files['PRIVACIDADE.txt']=strToU8(await read('PRIVACY.md'));
 files['LEIA-ME.txt']=strToU8(await read('extension/LEIA-ME.txt'));

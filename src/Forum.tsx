@@ -96,7 +96,7 @@ function Notice({ message, dismiss }: { message: string; dismiss: () => void }) 
     <button aria-label="Fechar aviso" className="aa-icon" onClick={dismiss}><X size={16}/></button></div>, layer);
 }
 
-type LoginFor = 'chat' | 'mine' | 'create' | 'account';
+type LoginFor = 'chat' | 'mine' | 'create' | 'account' | 'welcome';
 type Modal = { page: InfoPage } | { page: 'share'; post: Post } | { page: 'join'; space: Reference } | { page: 'create'; id?: number }
   | { page: 'shop'; target: ShopTarget };
 
@@ -152,6 +152,10 @@ export default function Forum() {
       if (controller.signal.aborted) return;
       if (user.profile && !currentSession.current) {
         currentSession.current = user.csrf; setCsrf(user.csrf); setProfile(user.profile);
+      } else if (!user.profile && canSignIn && !currentSession.current) {
+        // Only the first completed session check may invite a visitor. Changing
+        // pages, returning to the tab and signing out must not reopen it.
+        askLogin(current => current ?? 'welcome');
       }
       if (new URLSearchParams(location.search).has('chatLink')) navigate('#chats');
     }).catch(() => { if (!controller.signal.aborted) alert(direct ? 'Não foi possível iniciar a conexão direta. Atualize a página ou tente outro navegador.' : 'Não foi possível verificar a sessão. Confira o servidor local.'); })
@@ -350,7 +354,11 @@ export default function Forum() {
     {modal?.page === 'share' && <Share post={modal.post} close={dismiss}/>}
     {modal?.page === 'create' && profile && <Composer id={modal.id} close={dismiss} loading={member.loading} error={member.error} retry={member.retry}/>}
     {modal && (modal.page === 'about' || modal.page === 'privacy' || modal.page === 'profile') && <Info page={modal.page} close={dismiss}/>}
-    {loginFor && <Login success={success} close={() => { askLogin(undefined); if (modal?.page === 'join') dismiss(); }}/>}
+    {loginFor && !profile && <Login success={success} close={() => {
+      askLogin(undefined);
+      if (modal?.page === 'join') dismiss();
+      if (loginFor === 'welcome' && route.overlay.page === 'chats') route.close();
+    }}/>}
     {toast && <Notice message={toast} dismiss={() => alert('')}/>}
   </ForumContext.Provider>;
 }

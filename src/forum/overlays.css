@@ -168,3 +168,71 @@
 }
 .aa-login a.aa-pill { text-decoration:none; }
 .aa-security svg { flex:none; }
+
+/* Entry dialogs use the same spacing and colors on the site and in the add-on. */
+.aa-sign-in,.aa-invite { background:linear-gradient(145deg,color-mix(in srgb,var(--brand) 13%,transparent),transparent 38%),var(--menu); }
+.aa-sign-in .aa-dialog-body { gap:14px; }
+.aa-login-header { display:flex; align-items:center; gap:15px; padding-right:14px; }
+.aa-login-header img { background:var(--official); box-shadow:0 4px 16px #10145229; }
+.aa-login-header small { color:var(--accent); font-weight:750; letter-spacing:1.3px; font-size:10px; }
+.aa-login-header h2 { font-size:23px; margin:2px 0; line-height:1.2; }
+.aa-sign-in .aa-dialog-body>p { margin:3px 0 0; font-size:14px; }
+.aa-sign-in .aa-form { margin-top:4px; }
+.aa-sign-in .aa-guest { margin-top:-5px; background:transparent; border:1px solid var(--line-bold); }
+.aa-sign-in .aa-security { align-items:flex-start; margin:4px 0 0; color:var(--muted); }
+.aa-sign-in .aa-security svg { margin-top:1px; }
+.aa-sign-in .aa-form input { min-height:46px; }
+.aa-sign-in .aa-form .aa-password button { bottom:4px; }
+.aa-calls-guide .aa-download { text-decoration:none; text-align:center; white-space:normal; padding:10px; }
+.aa-install { font-size:13px; color:var(--copy); }
+.aa-install summary { display:flex; align-items:center; gap:7px; cursor:pointer; justify-content:center; min-height:28px; font-weight:550; }
+.aa-install summary:hover { color:var(--accent); }
+.aa-install summary:focus-visible { outline:2px solid var(--accent); border-radius:6px; }
+.aa-install[open] summary svg { transform:rotate(180deg); }
+.aa-install[open] summary { margin-bottom:10px; }
+.aa-install .aa-portable-steps { font-size:13px; padding-left:20px; }
+.aa-install .aa-link,.aa-install .aa-guide-note { margin-top:12px; }
+.aa-invite-title { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.aa-live-tag { display:flex; gap:7px; align-items:center; font-weight:650; color:#5fe6b7; font-size:12px; padding-right:25px; }
+:root[data-theme=light] .aa-live-tag { color:#047354; }
+.aa-invite-title h2 { font-size:24px; line-height:1.2; margin:6px 0 0; }
+.aa-invite-title bdi { font-size:14px; color:var(--muted); max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.aa-intents { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:4px 0 1px; }
+.aa-intents button {
+  display:flex; flex-direction:column; position:relative; padding:15px; gap:3px; align-items:flex-start;
+  border:1px solid var(--line-bold); border-radius:16px; text-align:left; background:var(--panel); color:var(--text);
+}
+.aa-intents button:hover { border-color:var(--accent); }
+.aa-intents button[aria-pressed=true] { background:var(--accent-soft); border-color:var(--accent); }
+.aa-intents button svg:first-child { margin-bottom:6px; }
+.aa-intents button[aria-pressed=true] svg { color:var(--accent); }
+.aa-intents button svg:last-child { position:absolute; top:14px; right:13px; }
+.aa-intents strong { font-size:15px; }
+.aa-intents span { font-size:12px; color:var(--copy); line-height:1.35; }
+.aa-invite .aa-dialog-body>p { font-size:14px; line-height:1.48; }
+.aa-invite .aa-stay { border-top:1px solid var(--line); padding-top:16px; justify-content:center; font-size:14px; min-height:40px; }
+.aa-web-call { display:flex; gap:8px; padding:10px 12px; color:white; align-items:center; font-size:12px; background:#101627d9; flex-shrink:0; }
+.aa-web-call>svg { color:#60edb3; flex:none; }
+.aa-web-call>span { flex:1; line-height:1.35; }
+.aa-web-call button { display:flex; align-items:center; justify-content:center; gap:4px; padding:8px 12px; background:#ffffff26; color:white; font-weight:650; font-size:12px; border-radius:22px; }
+.aa-web-call>button,.aa-web-call .preferred { color:#0c2630; background:#65e9bc; }
+.aa-web-call button:hover { color:#101119; background:white; }
+.aa-web-call button:focus-visible { outline:2px solid white; outline-offset:2px; }
+.aa-launch-options { display:flex; gap:5px; flex:none; }
+@media(max-width:430px) {
+  .aa-login-header { gap:12px; }
+  .aa-login-header img { width:46px; height:46px; }
+  .aa-login-header h2,.aa-invite-title h2 { font-size:21px; }
+  .aa-login-header small { font-size:9px; }
+  .aa-intents button { padding:12px; }
+  .aa-intents strong { font-size:14px; }
+  .aa-web-call { padding:9px; gap:6px; }
+  .aa-web-call button { padding:9px; }
+}
+@media(max-width:355px) {
+  .aa-login-header { padding-right:18px; }
+  .aa-login-header h2 { font-size:18px; }
+  .aa-intents span { font-size:11px; }
+  .aa-web-call .aa-launch-options svg { display:none; }
+  .aa-calls-guide .aa-download { font-size:13px; }
+}

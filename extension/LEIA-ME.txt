@@ -11,7 +11,9 @@ Firefox para computador
 Abra about:debugging#/runtime/this-firefox, escolha Carregar extensão temporária e selecione manifest.json. A instalação temporária termina ao reiniciar o Firefox. A instalação permanente requer distribuição assinada pela Mozilla.
 
 Primeiro uso
-Clique no ícone da extensão para abrir a aba do AltAmino. A extensão não entra em sites já abertos nem aproveita sessões do navegador. Entre na sua própria conta nessa aba. Sair, recarregar ou fechar a aba encerra a sessão local.
+Permita o acesso a https://altamino-web.vercel.app/ para que o site reconheça a extensão. Em conversas com uma chamada ativa, os botões Ouvir e Falar abrem a sala na aba da extensão. Se o site ainda mostrar o convite de instalação, confira as permissões e se a versão 1.5.0 está ativa. Você também pode clicar no ícone da extensão e escolher a conversa.
+
+Entre na sua própria conta nessa aba. A sessão do site fica separada. Sair, recarregar ou fechar a aba encerra a sessão local. Abrir a conversa não liga o microfone nem entra automaticamente na chamada.
 
 Em Chamadas no PC, use Verificar conexão de chamadas. A verificação pede uma resposta de controle ao AltAmino. O áudio e o vídeo só podem ser confirmados em uma chamada com outro participante.
 
@@ -21,7 +23,7 @@ Limites do teste
 Esta edição aceita LiveKit. Para salas exclusivamente Agora, use o aplicativo. O serviço precisa autorizar a conta e o acesso à sala. A compatibilidade real com Android ainda precisa de validação. A troca de texto pode continuar por atualização periódica se a conexão de chamadas falhar.
 
 Acesso e privacidade
-As permissões de rede se limitam à API, às mídias e à conexão do AltAmino. A extensão associa os dados necessários à abertura de uma conexão da própria aba. Nenhum servidor do projeto recebe o login. O serviço e os provedores de mídia recebem os dados necessários ao uso. Não envie senhas, tokens ou capturas de rede a terceiros.
+A extensão detecta o site acima, inclusive nas abas abertas durante a instalação. Ao clicar em Ouvir ou Falar, a aba própria recebe os identificadores da comunidade e da conversa e a opção escolhida. A integração não lê os campos de login, as mensagens nem os cookies do site. A extensão usa a API, as mídias e a conexão do AltAmino. O serviço e os provedores de mídia recebem os dados necessários ao uso. Não envie senhas, tokens ou capturas de rede a terceiros.
 
 O Firefox pode mostrar a categoria de informações financeiras porque a conta acessa o extrato e as transações em Amino Coins. O cliente não solicita cartão nem dados bancários.
 

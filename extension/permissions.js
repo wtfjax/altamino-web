@@ -1,5 +1,5 @@
-// Only the app's private extension tab is eligible. No content scripts, no
-// external messages and no read or write access to ordinary browsing tabs.
+// Only the app's private extension tab is eligible. The site's navigation
+// button has no path to these rules, credentials or the app worker.
 export const hosts = Object.freeze(['ws1.altamino.top','ws2.altamino.top','ws3.altamino.top']);
 export const socketOrigins = hosts.map(host=>'wss://'+host+'/*');
 const keys = ['NDCDEVICEID','AUID','NDCAUTH','NDC-MSG-SIG','NDCLANG','X-Kioraa-RTC','X-AltAmino-Reactions'];
