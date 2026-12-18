@@ -1,7 +1,7 @@
 import { artwork } from '../runtime';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowUpRight, Check, Copy, Eye, EyeOff, ImagePlus, Link2, LockKeyhole, ShieldCheck, X } from 'lucide-react';
-import { canSignIn, direct, pages, portable } from '../runtime';
+import { canSignIn, direct, pages, portable, extension, calls } from '../runtime';
 import { api } from '../api';
 import { type Auth, type Post, type Reference, describe, mediaFile, navigate, pageKey, postHash } from './model';
 import { ProfileSheet, chatPerson } from './Profile';
@@ -43,6 +43,7 @@ export function Login({ close, success }: { close: () => void; success: (a: Auth
   return <Dialog label="Entrar no AltAmino" close={close} locked={busy} className="aa-login">
     <img className="aa-dialog-logo" src={artwork('/altamino-oficial-pt.png')} width="52" height="52" alt=""/>
     <h2>Entrar no AltAmino</h2>
+    {extension && <p><strong>Extensão experimental</strong> · As chamadas LiveKit dependem das permissões do navegador e da sala. O login é separado do site.</p>}
     <p>{direct ? 'Use a mesma conta do aplicativo. Ao fechar ou recarregar esta aba, você sai da conta.' : 'Use a mesma conta do aplicativo.'}</p>
     <form className="aa-form" onSubmit={e => void submit(e)}>
       <label>E-mail<input name="email" type="email" autoComplete="username" maxLength={254} placeholder="voce@exemplo.com" required disabled={busy}/></label>
@@ -191,7 +192,7 @@ export function Share({ post, close }: { post: Post; close: () => void }) {
   const [busy, wait] = useState(false);
   const [copied, check] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const file = location.protocol === 'file:';
+  const file = extension || location.protocol === 'file:';
   const hosted = direct && !file;
   const url = link || (file ? postHash(post) : location.origin + location.pathname + postHash(post));
   async function generate() {
@@ -210,7 +211,7 @@ export function Share({ post, close }: { post: Post; close: () => void }) {
   }
   return <Dialog label="Compartilhar publicação" close={close} locked={busy}>
     <h2>Compartilhar</h2>
-    <p>{link ? 'Link do AltAmino para abrir no aplicativo ou no site.' : file ? 'Esta referência identifica o post na edição portátil. Para compartilhar fora dela, gere o link do AltAmino.' : hosted ? 'Link para abrir a publicação nesta edição do site.' : 'O endereço local funciona neste computador.'}</p>
+    <p>{link ? 'Link do AltAmino para abrir no aplicativo ou no site.' : file ? 'Esta referência identifica o post nesta edição. Para compartilhar fora dela, gere o link do AltAmino.' : hosted ? 'Link para abrir a publicação nesta edição do site.' : 'O endereço local funciona neste computador.'}</p>
     <input className="aa-url" value={url} readOnly ref={input} aria-label="Endereço da publicação" onFocus={e => e.target.select()}/>
     {error && <Failure message={error}/>}
     <button className="aa-pill aa-primary aa-block" onClick={() => void copy()}>{copied ? <Check size={16}/> : <Copy size={16}/>}{copied ? 'Copiado' : link ? 'Copiar link do AltAmino' : file ? 'Copiar referência' : hosted ? 'Copiar link do site' : 'Copiar link local'}</button>
@@ -230,8 +231,9 @@ export function Info({ page, close }: { page: 'about' | 'privacy' | 'profile'; c
       <p>{!canSignIn ? 'Esta edição é para leitura pública. Ela não recebe senha nem inicia sessão.' : direct ?
         'A senha vai diretamente ao AltAmino. A sessão fica na memória desta aba por até oito horas. Sair, fechar ou atualizar a aba remove a sessão deste navegador.' :
         'O servidor local mantém sua sessão em memória. A senha só é usada para entrar. Sair da conta encerra a sessão local.'}</p>
+      {extension && <p>Para receber eventos e participar de chamadas, a extensão usa a identificação da sessão ao conectar a própria aba ao AltAmino. A autorização temporária é retirada ao abrir a conexão ou se a tentativa falhar.</p>}
       <p>O navegador guarda suas preferências de tema, idioma, visualização e os links dos posts públicos que você salvar. Esses links ficam disponíveis a quem usar este navegador.</p>
-      <p>Os dados, as imagens e as ações vêm do serviço AltAmino. {canSignIn && 'Seus posts, comentários e mensagens são reais.'} {!direct && 'As chamadas só começam quando você escolhe participar.'}</p>
+      <p>Os dados, as imagens e as ações vêm do serviço AltAmino. {canSignIn && 'Seus posts, comentários e mensagens são reais.'} {calls && 'As chamadas só começam quando você escolhe participar.'}</p>
       {canSignIn && <><p>O saldo de Amino Coins é compartilhado entre comunidades. A loja mostra o valor antes da confirmação. Compras e alterações de aparência ficam na sua conta.</p>
       <p>Ao chegar ao fim de uma conversa, o site marca as mensagens como lidas. Rascunhos do chat ficam apenas na aba e somem ao sair da conta ou recarregar.</p>
       <p>O AltAmino pode registrar visitas ao abrir o perfil completo de alguém. A prévia do feed usa os dados da publicação.</p></>}
@@ -239,7 +241,7 @@ export function Info({ page, close }: { page: 'about' | 'privacy' | 'profile'; c
       <p>{!canSignIn ? 'Cliente independente de leitura pública do AltAmino.' : 'Cliente web independente para ler, publicar e conversar no AltAmino.'}</p>
       <p>Cada comunidade escolhe o próprio tema, as abas e a página de entrada. Abra Níveis para conferir os títulos e a reputação. Na Loja, escolha uma comunidade para personalizar o perfil e os chats.</p>
       <p>O início percorre as comunidades em alta no idioma escolhido, até seis por página. Cada página é ordenada pelo filtro escolhido. Abra uma comunidade para ver só as publicações dela.</p>
-      <p>{direct ? 'Esta edição busca os dados diretamente no AltAmino. As chamadas e as salas de projeção precisam do aplicativo.' :
+      <p>{!calls ? 'Esta edição busca os dados no AltAmino. Veja Chamadas no PC no menu para testar a extensão.' :
         'As chamadas de voz, vídeo e projeção são experimentais. A compatibilidade com o aplicativo Android ainda está em teste.'}</p>
       <a href="https://altamino.top/" target="_blank" rel="noopener noreferrer" className="aa-link">Abrir site do AltAmino <ArrowUpRight size={16}/></a>
     </>}

@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { AgoraRoom, type PlayableTrack, type RtcParticipant } from './AgoraRoom';
-import { Film, Play, Plus, X, LoaderCircle, Upload, AlertCircle, ListVideo, ChevronDown } from 'lucide-react';
+import { Film, Play, Plus, X, LoaderCircle, Upload, AlertCircle, ListVideo, ChevronDown, ArrowDownLeft, ArrowUpRight, Activity } from 'lucide-react';
 import { api, safeUrl } from './api';
 import type { CallSession, Packet, Playlist, PlayItem, ChannelUser } from './types';
 import { mediaFailure, roomConnectionFailure } from './media-errors.js';
@@ -11,6 +11,7 @@ import { connectWithIceFallback } from './rtc-connect.js';
 import { callTermination, matchesCallRoom } from './call-events.js';
 import { startRtcLifecycle, rtcDisconnectIssue } from './rtc-lifecycle.js';
 import { observeRtc } from './rtc-diagnostics.js';
+import { readFormats } from './media-formats.js';
 import { installRtcHandshake } from './rtc-handshake.js';
 
 type Tile = { id: string; identity: string; name: string; track?: PlayableTrack; local: boolean };
@@ -21,10 +22,21 @@ function Media({ track, local, audio = false, onPlaybackBlocked }: { track: Play
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
+    const aspect = () => {
+      if (element.videoWidth && element.videoHeight) {
+        element.dataset.wide = String(element.videoWidth > element.videoHeight);
+      }
+    };
+    if (!audio) element.addEventListener('resize',aspect);
     const attached = track.attach(element);
     if (attached instanceof Promise) void attached.catch(() => blocked.current?.());
-    return () => { track.detach(element); };
-  }, [track]);
+    if (!audio) aspect();
+    return () => {
+      element.removeEventListener('resize',aspect);
+      delete element.dataset.wide;
+      track.detach(element);
+    };
+  }, [track,audio]);
   return audio ? <audio ref={ref} autoPlay data-call-audio /> : <video ref={ref} autoPlay playsInline muted={local} />;
 }
 
@@ -57,6 +69,27 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [diagnostic, setDiagnostic] = useState('');
+  const [inspect, showFormats] = useState(false);
+  const [formats, setFormats] = useState<Awaited<ReturnType<typeof readFormats>>>(null);
+  useEffect(() => {
+    setFormats(null);
+    if (!inspect || !connected || minimized || call.provider !== 'livekit') return;
+    let ended = false;
+    let busy = false;
+    async function sample() {
+      if (ended || busy || document.hidden) return;
+      const room = roomRef.current;
+      busy = true;
+      try {
+        const value = await readFormats(room);
+        if (!ended && roomRef.current === room) setFormats(value);
+      } finally { busy = false; }
+    }
+    void sample();
+    const interval = setInterval(() => void sample(), 3000);
+    document.addEventListener('visibilitychange',sample);
+    return () => { ended = true; clearInterval(interval); document.removeEventListener('visibilitychange',sample); };
+  }, [inspect, call, connected, minimized]);
   const [mediaIssue, setMediaIssue] = useState<ReturnType<typeof mediaFailure>>();
   const deviceAttempt = useRef<object | null>(null);
   const intentionalDisconnect = useRef(false);
@@ -95,7 +128,7 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
     let established = false;
     let tryingRelay = false;
     leaving.current = false; intentionalDisconnect.current = false;
-    const room = call.provider === 'agora' ? new AgoraRoom(call) : new Room({ adaptiveStream: true, dynacast: true, singlePeerConnection: false, disconnectOnPageLeave: true });
+    const room = call.provider === 'agora' ? new AgoraRoom(call) : new Room({ adaptiveStream: true, dynacast: true, singlePeerConnection: false, disconnectOnPageLeave: true, publishDefaults: { stopMicTrackOnMute: true } });
     roomRef.current = room;
     const monitor = room instanceof Room ? observeRtc(room, value => { if (!cancelled) setDiagnostic(value); }) : null;
     const handshake = room instanceof Room ? installRtcHandshake(room, {
@@ -438,7 +471,18 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
     <div className="call-heading"><div className="eyebrow"><span className={connected ? 'live-dot' : 'offline-dot'} />{call.mode === 'projection' ? 'SALA DE PROJEÇÃO' : call.mode === 'video' ? 'CHAMADA DE VÍDEO' : 'CHAMADA DE VOZ'}</div><span className="subtle">{connectionLabel}{call.audience ? ' · ouvinte' : ' · participante'}</span><button className="icon-button" title="Minimizar sala e continuar ouvindo" aria-label="Minimizar sala e continuar ouvindo" onClick={onMinimize}><ChevronDown size={18} /></button></div>
     <div className="call-title-row"><h2>{call.title}</h2><span className="pill">{people || '…'} {people === 1 ? 'pessoa' : 'pessoas'}</span></div>
     {error && <div className="inline-error" role="alert"><AlertCircle size={16} />{error}</div>}{error && mediaIssue?.kind === 'update' && <button type="button" className="button secondary small" onClick={onReload}>Atualizar interface</button>}{error && mediaIssue?.retry && <button type="button" className="button secondary small reconnect-media" disabled={busy} onClick={() => void reconnectMedia()}>Reconectar chamada · dispositivos desligados</button>}{error && mediaIssue?.kind === 'connection' && call.provider === 'livekit' && <button type="button" className="button secondary small" disabled={busy} onClick={() => void reconnectMedia(!preferredRelay.current)}>{preferredRelay.current ? 'Tentar rota normal' : 'Tentar via TURN do serviço'}</button>}
-    {diagnostic && <details className="rtc-diagnostic"><summary>Diagnóstico local da conexão</summary><pre>{diagnostic}</pre><small>Somente estados e contagens; sem dados pessoais. Apagado ao fechar a página.</small></details>}
+    {call.provider === 'livekit' && <details className="rtc-diagnostic" onToggle={e => {if(e.target === e.currentTarget)showFormats(e.currentTarget.open);}}>
+      <summary><Activity size={15}/>Conexão e codecs <span>LiveKit · WebRTC</span><ChevronDown size={15}/></summary>
+      {formats ? <div className="rtc-formats">
+        {formats.rx && <div><span><ArrowDownLeft size={14}/>Recepção</span><b>{formats.rx}</b></div>}
+        {formats.tx && <div><span><ArrowUpRight size={14}/>Envio</span><b>{formats.tx}</b></div>}
+      </div> : <div className="rtc-wait">{connected ? 'Aguardando pacotes de áudio ou vídeo…' : 'Aguardando a conexão de mídia…'}</div>}
+      {diagnostic && <details className="rtc-technical">
+        <summary>Detalhes técnicos</summary>
+        <small>A frequência em kHz indica o relógio RTP do áudio. O diagnóstico fica só nesta aba.</small>
+        <pre>{diagnostic}</pre>
+      </details>}
+    </details>}
     {call.mode === 'projection' && call.canManageProjection && !call.audience && <div className="projection-host">
       {localSource ? <video ref={player} src={localSource} crossOrigin={localSource.startsWith('blob:') ? undefined : 'anonymous'} controls playsInline autoPlay
         onPlaying={() => { void publishProjection(); }}

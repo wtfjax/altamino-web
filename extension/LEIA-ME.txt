@@ -1,0 +1,28 @@
+AltAmino Web | Chamadas no PC
+Cliente experimental e independente. Este ZIP não tem assinatura de loja.
+
+1. Extraia o pacote do seu navegador para uma pasta permanente.
+2. Instale só se conhecer a origem e confiar nos arquivos.
+
+Chrome
+Abra chrome://extensions, ative o Modo do desenvolvedor e clique em Carregar sem compactação. Selecione a pasta com manifest.json. Deixe os arquivos nessa pasta enquanto usar a extensão.
+
+Firefox para computador
+Abra about:debugging#/runtime/this-firefox, escolha Carregar extensão temporária e selecione manifest.json. A instalação temporária termina ao reiniciar o Firefox. A instalação permanente requer distribuição assinada pela Mozilla.
+
+Primeiro uso
+Clique no ícone da extensão para abrir a aba do AltAmino. A extensão não entra em sites já abertos nem aproveita sessões do navegador. Entre na sua própria conta nessa aba. Sair, recarregar ou fechar a aba encerra a sessão local.
+
+Em Chamadas no PC, use Verificar conexão de chamadas. A verificação pede uma resposta de controle ao AltAmino. O áudio e o vídeo só podem ser confirmados em uma chamada com outro participante.
+
+Em Chats, abra uma sala que já emite voz. Entre como ouvinte. Para falar, peça a palavra se a sala exigir e ligue o microfone. A câmera só é usada ao ser ligada em uma sala de vídeo. Use o botão vermelho para sair. Em Conexão e codecs, consulte os formatos observados quando houver transmissão.
+
+Limites do teste
+Esta edição aceita LiveKit. Para salas exclusivamente Agora, use o aplicativo. O serviço precisa autorizar a conta e o acesso à sala. A compatibilidade real com Android ainda precisa de validação. A troca de texto pode continuar por atualização periódica se a conexão de chamadas falhar.
+
+Acesso e privacidade
+As permissões de rede se limitam à API, às mídias e à conexão do AltAmino. A extensão associa os dados necessários à abertura de uma conexão da própria aba. Nenhum servidor do projeto recebe o login. O serviço e os provedores de mídia recebem os dados necessários ao uso. Não envie senhas, tokens ou capturas de rede a terceiros.
+
+O Firefox pode mostrar a categoria de informações financeiras porque a conta acessa o extrato e as transações em Amino Coins. O cliente não solicita cartão nem dados bancários.
+
+Para remover, saia da conta e use Remover no gerenciador de extensões do navegador.

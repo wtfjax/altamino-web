@@ -63,6 +63,7 @@ export class AgoraRoom {
   private emit(event: string) { if (!this.disposed) this.listeners.get(event)?.forEach(callback => callback()); }
 
   async connect(_url: string, token: string) {
+    if (import.meta.env.MODE === 'extension') throw new Error('Esta extensão aceita salas LiveKit. Para salas Agora, use o aplicativo.');
     const { default: sdk } = await import('agora-rtc-sdk-ng');
     if (this.disposed) return;
     sdk.setLogLevel(4); // Não registrar informações de sessão, tokens nem nomes de canais.

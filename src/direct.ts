@@ -1,12 +1,29 @@
-import WorkerClient from '../direct/worker.js?worker&inline';
+import WorkerClient from 'aa:worker';
+import { extension } from './runtime';
+import { attachSockets } from '../extension/host.js';
+
+let bridge: ReturnType<typeof attachSockets> | undefined;
+const stream = new EventTarget();
+export function extensionEvents() {
+  const local = new EventTarget();
+  const relay = (event: Event) => local.dispatchEvent(new MessageEvent(event.type, { data: (event as MessageEvent).data }));
+  stream.addEventListener('status', relay);
+  stream.addEventListener('packet', relay);
+  return Object.assign(local, { onerror: null as (() => void) | null, close() {
+    stream.removeEventListener('status', relay);
+    stream.removeEventListener('packet', relay);
+  } });
+}
 
 type Result = { id: number; status: number; data: any };
+type Control = { bridge: 'expired' | 'socket' } | { bridge: 'event'; event: 'status' | 'packet'; value: unknown };
 type Waiting = { resolve: (r: Result) => void; reject: (e: Error) => void };
 const requests = new Map<number, Waiting>();
 let worker: Worker | undefined;
 let nextId = 0;
 
 export function disconnect() {
+  bridge?.dispose(); bridge = undefined;
   worker?.terminate();
   worker = undefined;
   for (const request of requests.values()) request.reject(new Error('Conexão encerrada. Atualize a página para entrar de novo.'));
@@ -14,8 +31,17 @@ export function disconnect() {
 }
 function createWorker() {
   const instance = new WorkerClient();
-  instance.onmessage = ({ data }: MessageEvent<Result>) => {
+  if (extension) bridge = attachSockets(instance);
+  instance.onmessage = ({ data }: MessageEvent<Result | Control>) => {
     if (instance !== worker) return;
+    if ('bridge' in data) {
+      if (data.bridge === 'expired') {
+        disconnect(); window.dispatchEvent(new Event('aa-session-ended'));
+      } else if (extension && data.bridge === 'socket') bridge?.accept(data);
+      else if (extension && data.bridge === 'event' && (data.event === 'status' || data.event === 'packet'))
+        stream.dispatchEvent(new MessageEvent(data.event, {data: JSON.stringify(data.value)}));
+      return;
+    }
     const waiting = requests.get(data.id);
     if (!waiting) return;
     waiting.resolve(data);

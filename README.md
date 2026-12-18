@@ -1,4 +1,4 @@
-# AltAmino Web v1.3.0
+# AltAmino Web v1.4.0
 
 Cliente independente para ler comunidades, navegar em perfis e conversar pelo PC. A edição portátil e o site estático acessam o AltAmino pela internet. Não é necessário hospedar uma API própria nem configurar tokens do GitHub, da Vercel ou do AltAmino.
 
@@ -7,7 +7,9 @@ Cliente independente para ler comunidades, navegar em perfis e conversar pelo PC
 - **PC**. Baixe [AltAmino-portatil.zip](docs/AltAmino-portatil.zip), extraia e abra **AltAmino.html** no navegador. Basta este arquivo para usar a interface. A conta e o chat exigem internet. Sua sessão termina quando você sai, fecha ou atualiza a aba.
 - **GitHub Pages**. Com o repositório no GitHub, em Settings → Pages, escolha Deploy from a branch, a branch *main* e a pasta */docs*. O site usa caminhos relativos, inclusive em um endereço com o nome do projeto. A consulta pública fica disponível sem login. O botão **Usar conta** oferece a edição portátil. O [GitHub desaconselha a coleta de senhas no Pages](https://docs.github.com/pt/pages/getting-started-with-github-pages/github-pages-limits).
 - **Site com login e chat**. Importe a raiz do projeto na Vercel ou sirva o conteúdo de *dist-static* em uma hospedagem HTTPS confiável. O arquivo *vercel.json* define o comando e a pasta de saída. As senhas vão diretamente ao AltAmino. Quem controla os arquivos publicados também controla a página de login. Escolha uma hospedagem em que confia.
-- **Chamadas**. Na edição estática, entre pelo aplicativo. A [conexão de sinalização](https://github.com/altamino/websocket/blob/7fcd897693325ae655be51d1827d2eea84aeaa68/helpers/middleware.py#L14-L20) precisa de cabeçalhos que o [WebSocket de uma página comum](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/WebSocket) não deixa definir. A versão anterior com servidor local continua disponível para testes no Windows.
+- **Chamadas no PC**. Há uma [extensão experimental para Chrome](docs/AltAmino-Chrome.zip) e uma [para Firefox](docs/AltAmino-Firefox.zip). Leia as [instruções de instalação e de teste](reference/EXTENSAO.md). A extensão abre o cliente inteiro em sua própria aba, com login separado. O objetivo é usar salas LiveKit sem servidor do projeto. O teste com uma conta e outro participante no Android ainda está pendente.
+
+O site comum e o HTML portátil não fazem chamadas. A [conexão de sinalização](https://github.com/altamino/websocket/blob/7fcd897693325ae655be51d1827d2eea84aeaa68/helpers/middleware.py#L14-L20) precisa de cabeçalhos que o [WebSocket de uma página comum](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/WebSocket) não deixa definir. O chat de texto usa a API HTTPS do AltAmino. O projeto não opera um servidor de mensagens, presença ou mídia.
 
 Para usar o modo local opcional, instale [Node.js 22.12 ou superior](https://nodejs.org/) e execute *INICIAR.cmd*. Mantenha a janela aberta durante o uso. O iniciador confirma qual porta está disponível. O modo local tem uma sessão própria e chamadas experimentais. A compatibilidade com participantes do Android ainda requer uma chamada real.
 
@@ -19,6 +21,7 @@ Para usar o modo local opcional, instale [Node.js 22.12 ou superior](https://nod
 | v1.1.0 | Temas, abas, destaques e loja. Fontes do pacote 0.4.0. |
 | v1.2.0 | Posts, perfis, chat vertical, arte e controles de chamada. Fontes do pacote 0.5.0. |
 | v1.3.0 | Site estático, GitHub Pages e edição portátil. |
+| v1.4.0 | Extensões experimentais para chamadas no PC e leitura de codecs WebRTC. |
 
 As versões são marcos do Git reconstruídos a partir dos arquivos disponíveis. As datas do Git registram a recuperação. A numeração foi padronizada e os arquivos gerados podem ser recriados nas versões com os fontes completos.
 
@@ -61,14 +64,16 @@ No computador, a lista de conversas fica à esquerda, o papel de parede ocupa um
 
 Na edição sem servidor, o navegador consulta a conversa aberta a cada 5 segundos enquanto ela estiver visível. A lista lateral é atualizada a cada 25 segundos. As tentativas ficam mais espaçadas em caso de erros. Ao chegar à última mensagem, o site pode marcá-la como lida. Os áudios de até um minuto exigem permissão para o microfone e suporte à codificação AAC do navegador. Algumas mídias dependem dos formatos compatíveis com seu dispositivo.
 
-### Recursos do modo local opcional
+### Recursos da extensão experimental e do modo local opcional
 
-- Fora de uma chamada, com o campo de mensagem vazio, o **microfone** abre a gravação de voz de até um minuto. Escolha **Gravar**, **Parar** e ouça a prévia. Você pode refazer, descartar ou enviar o áudio. A conversão para AAC usa o FFmpeg local. O reprodutor permite pausar, avançar e mudar a velocidade.
+- Fora de uma chamada, com o campo de mensagem vazio, o **microfone** abre a gravação de voz de até um minuto. Escolha **Gravar**, **Parar** e ouça a prévia. Você pode refazer, descartar ou enviar o áudio. O navegador precisa de suporte a AAC ou, no modo local, do FFmpeg. O reprodutor permite pausar, avançar e mudar a velocidade.
 - A **moeda** permite enviar Amino Coins ao anfitrião. Confira o destinatário, a quantidade e o saldo previsto antes de confirmar. O envio desconta moedas da sua conta e não pode ser desfeito.
 - O botão **+** reúne as opções do chat. Para entrar em uma chamada ativa, toque em **Entrar**. Você começa como ouvinte. Para falar, confirme sua participação ou aguarde a aprovação da sala. Depois, ligue o microfone se quiser. Use **Convidar membro** para escolher e confirmar um convite. O telefone vermelho desliga a chamada.
 - Durante uma chamada, o verde acompanha a fala detectada. O microfone riscado indica que o áudio está desligado. O navegador só solicita acesso ao microfone e à câmera quando você aciona os controles correspondentes.
 
 ## Validação e limites
+
+O teste automático da extensão simula o navegador, a conta e o serviço de chamadas. Um teste separado com dois participantes locais WebRTC, áudio e vídeo sintéticos, recebeu Opus com relógio RTP de 48 kHz e VP8. Isso não determina o codec de uma sala real. Para conferi-lo durante uma chamada LiveKit, expanda **Conexão e codecs**. Só são identificados fluxos que já transportaram pacotes.
 
 Na versão 0.5.0, os controles de posts, perfis, mensagens de voz e chamadas foram verificados em ambiente local com pessoas fictícias e áudio sintético. O teste inclui a troca entre ouvinte e participante, com e sem aprovação, e os indicadores de fala e mudo. Não houve publicação, denúncia, convite ou gasto real nesses testes. Voz, vídeo e projeção com usuários do Android continuam em validação. Alguns símbolos de apelidos dependem das fontes do sistema.
 
@@ -86,6 +91,7 @@ npm.cmd run check
 - *npm run dev* inicia o desenvolvimento do site estático em 127.0.0.1 na porta 5174.
 - *npm run build* cria *dist-static* para HTTPS. Só para esta compilação, é possível instalar com *npm ci --ignore-scripts*.
 - *npm run build:portable* gera o HTML e o ZIP em *dist-portable*.
+- *npm run build:extensions* empacota as versões para Chrome e Firefox em *dist-addons*. Os comandos de compilação para HTTPS e Pages já incluem esta etapa.
 - *npm run build:pages* também atualiza *docs* e os hashes de integridade. Edite os fontes, depois gere os arquivos antes de enviar ao GitHub.
 - *npm run build:local* prepara *dist-web* para o modo opcional com *npm start*. Durante o desenvolvimento local, use *npm run server* e *npm run dev:local* em janelas separadas.
 - *npm run check* executa os testes, confere os tipos e verifica a integridade das compilações. Os testes de conta e envio usam respostas simuladas. Não substituem uma chamada com um participante Android.
@@ -98,4 +104,5 @@ A disponibilidade depende das permissões da comunidade, da validação da conta
 - [Comunidades e loja](reference/COMUNIDADES.md)
 - [Recursos visuais do chat](reference/DESIGN.md)
 - [Chamadas do modo local](reference/CALL-UI.md)
+- [Extensão de chamadas e como verificar a mídia](reference/EXTENSAO.md)
 - [Protocolo do modo local](reference/PROTOCOL.md)

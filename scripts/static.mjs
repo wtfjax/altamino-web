@@ -9,7 +9,7 @@ import { strict as assert } from 'node:assert';
 const project = fileURLToPath(new URL('../', import.meta.url));
 process.chdir(project);
 const command = process.argv[2];
-assert(['portable','pages'].includes(command));
+assert(['portable','https','pages','both'].includes(command));
 const read = async file => readFile(file, 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const dataUrl = async (file, type) => 'data:' + type + ';base64,' + (await readFile(file)).toString('base64');
@@ -41,7 +41,7 @@ async function packageHtml() {
   await writeFile(dir + 'AltAmino.html', html);
   const files = {
     'AltAmino.html': strToU8(html),
-    'LEIA-ME.txt': strToU8('AltAmino Web | Edição portátil\n\nExtraia o ZIP e abra AltAmino.html no navegador. Não é necessário instalar nada. É preciso ter internet para acessar o AltAmino.\n\nA senha é enviada diretamente ao AltAmino. A sessão desta aba termina ao sair, atualizar ou fechar. As mensagens são reais. Use o aplicativo para chamadas.\n\nEste cliente é independente. Use apenas cópias de procedência conhecida.\n'),
+    'LEIA-ME.txt': strToU8('AltAmino Web | Edição portátil\n\nExtraia o ZIP e abra AltAmino.html no navegador. Não é necessário instalar nada. É preciso ter internet para acessar o AltAmino.\n\nA senha é enviada diretamente ao AltAmino. A sessão desta aba termina ao sair, atualizar ou fechar. As mensagens são reais. Para chamadas, use o aplicativo ou consulte a extensão experimental em Chamadas no PC.\n\nEste cliente é independente. Use apenas cópias de procedência conhecida.\n'),
     'LICENSE.txt': await readFile('LICENSE'),
     'AVISOS.txt': await readFile(dir + 'AVISOS.txt'),
   };
@@ -102,7 +102,13 @@ async function syncPages() {
 }
 
 const portable = await packageHtml();
-if (command === 'pages') {
+if (command === 'https' || command === 'both') {
+  await build({ mode: 'static' });
+  // A static build later placed on a github.io host also offers the portable
+  // ZIP instead of a password form, so its download must work there too.
+  await writeFile('dist-static/AltAmino-portatil.zip', portable);
+}
+if (command === 'pages' || command === 'both') {
   await build({ mode: 'pages' });
   await writeFile('dist-pages/.nojekyll', '');
   await writeFile('dist-pages/AltAmino-portatil.zip', portable);

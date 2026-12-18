@@ -51,8 +51,46 @@ for(const dir of ['docs','dist-static']) {
   assert(names.includes('fonts/Roboto.ttf')&&names.includes('fonts/OFL.txt'));
   assert(names.some(f=>f.startsWith('assets/direct-')&&f.endsWith('.js')));
 }
+const pkg=JSON.parse(await string('package.json'));
+for(const target of ['Chrome','Firefox']) {
+  const name='AltAmino-'+target+'.zip';
+  const zip=await readFile('dist-addons/'+name);
+  for(const dir of ['docs','dist-static'])assert.equal(sha(await readFile(dir+'/'+name)),sha(zip));
+  const files=unzipSync(zip);
+  const entries=Object.keys(files);
+  for(const f of ['manifest.json','launcher.js','index.html','AVISOS.txt','PRIVACIDADE.txt','LEIA-ME.txt','icone128.png'])
+    assert(files[f] && files[f].length>80,f);
+  assert(entries.every(f=>/^[\w./-]+$/.test(f)&&!f.includes('..')&&!f.startsWith('/')&&!/\.map$|AgoraRTC|(^|\/)(node_modules|api|server|\.env)(\/|$)/i.test(f)));
+  const manifest=JSON.parse(strFromU8(files['manifest.json']));
+  assert.equal(manifest.version,pkg.version);
+  assert.equal(manifest.manifest_version,3);
+  assert.equal(manifest.content_scripts,undefined);
+  assert.equal(manifest.externally_connectable,undefined);
+  assert.equal(manifest.web_accessible_resources,undefined);
+  assert.deepEqual(manifest.host_permissions,[
+    'https://service.altamino.top/*','https://media.altamino.top/*',
+    'wss://ws1.altamino.top/*','wss://ws2.altamino.top/*','wss://ws3.altamino.top/*'
+  ]);
+  assert.deepEqual(manifest.permissions,target==='Chrome'?['declarativeNetRequestWithHostAccess']:['webRequest','webRequestBlocking']);
+  const policy=manifest.content_security_policy.extension_pages;
+  assert(policy.includes("script-src 'self'; worker-src 'self';")&&policy.includes("frame-ancestors 'none'")&&!policy.includes("unsafe-eval"));
+  const icon=Buffer.from(files[manifest.icons[128]]);
+  assert.equal(icon.readUInt32BE(16),128);
+  assert.equal(icon.readUInt32BE(20),128);
+  const html=strFromU8(files['index.html']);
+  assert(html.includes('Extensão de chamadas'));
+  assert(entries.some(f=>/^assets\/worker-[\w-]+\.js$/.test(f)));
+  assert(entries.some(f=>/^assets\/CallPanel-[\w-]+\.js$/.test(f)));
+  for(const [,url] of html.matchAll(/(?:src|href)="([^"]+)"/g))assert(url.startsWith('./')&&files[url.slice(2)],url);
+  for (const f of entries.filter(s=>s.endsWith('.js'))) {
+    const code=strFromU8(files[f]);
+    browserOnly(code);
+    assert(!/\beval\s*\(|\bnew Function\s*\(|onMessageExternal|onConnectExternal/.test(code),f);
+  }
+}
 const zip=await readFile('docs/AltAmino-portatil.zip');
 assert.deepEqual(zip,await readFile('dist-portable/AltAmino-portatil.zip'));
+assert.equal(sha(zip),sha(await readFile('dist-static/AltAmino-portatil.zip')));
 const data=unzipSync(zip);
 assert(data['AVISOS.txt']&&data['LEIA-ME.txt']&&data['LICENSE.txt']);
 const portable=strFromU8(data['AltAmino.html']);
@@ -68,4 +106,4 @@ assert(!/<(?:link|script)\b[^>]*\s(?:href|src)="(?!data:)/i.test(portable));
 assert(portable.includes('data:font/ttf;base64,') && portable.includes('data:image/gif;base64,'));
 assert((await stat('dist-web/index.html')).isFile());
 assert.equal(JSON.parse(await string('vercel.json')).outputDirectory,'dist-static');
-console.log('Confere a integridade de '+Object.keys(manifest).length+' arquivos do Pages, do ZIP portátil e das compilações local e HTTPS.');
+console.log('Integridade verificada em '+Object.keys(manifest).length+' arquivos do Pages, no ZIP portátil, nas duas extensões e nas compilações local e HTTPS.');

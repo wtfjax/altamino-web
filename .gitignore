@@ -20,4 +20,6 @@ credentials*.json
 dist-static/
 dist-portable/
 dist-pages/
+dist-extension/
+dist-addons/
 *.bundle

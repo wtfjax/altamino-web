@@ -33,7 +33,7 @@ export async function voiceUpload(data) {
 }
 
 export function createService({ allowLogin = false, clientFactory = () => new BrowserClient(),
-  guestFactory = () => new BrowserClient(), now = Date.now } = {}) {
+  guestFactory = () => new BrowserClient(), now = Date.now, addRoutes, onExpire } = {}) {
   const { app, dispatch } = createRouter();
   const cosmetics = new CosmeticPackages();
   let current, pending, expiry, closed = false;
@@ -45,7 +45,7 @@ export function createService({ allowLogin = false, clientFactory = () => new Br
     cosmetics.clear();
   }
   function viewer(req) {
-    if (current && now() - current.createdAt >= life) destroy();
+    if (current && now() - current.createdAt >= life) { destroy(); onExpire?.(); }
     req.session = current;
     return current;
   }
@@ -76,7 +76,7 @@ export function createService({ allowLogin = false, clientFactory = () => new Br
       await client.login(email.trim(), password);
       if (closed || client.closed || !client.profile?.uid) throw sessionError();
       current = { csrf: csrf(), client, createdAt: now() };
-      expiry = setTimeout(destroy, life);
+      expiry = setTimeout(() => { destroy(); onExpire?.(); }, life);
       expiry.unref?.();
       failures = [];
       res.json(account(current));
@@ -87,6 +87,7 @@ export function createService({ allowLogin = false, clientFactory = () => new Br
     } finally { pending = undefined; }
   });
   app.post('/api/auth/logout', session, (_req, res) => { destroy(); res.json({ ok: true }); });
+  addRoutes?.(app, session);
   const disposeForum = registerForum(app, { viewer, session, guestFactory, rateLimit });
   registerChats(app, { session, rateLimit, cosmetics, voiceUpload });
 

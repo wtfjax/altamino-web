@@ -1,7 +1,9 @@
 {
   ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "AVISOS.txt": "8d63ff0d3dd673181cdf5b08c669e0b7e65348e0af5013183deeebad8ec22d71",
-  "AltAmino-portatil.zip": "187140e649b32af4309cd2d3960bacad234378e425d4908c68584edb8d525638",
+  "AVISOS.txt": "533f5aa1456ce6eaf50037ad4f071facc21f63152b2b95ce7ae2166a868cca90",
+  "AltAmino-Chrome.zip": "d34bea5869281e7dfda4b2e88ce107bd207d2db1504c862e99013a115865074d",
+  "AltAmino-Firefox.zip": "38b183359825a4fa36a3c2203536d5484df7f861029738645dd919fb4b25954f",
+  "AltAmino-portatil.zip": "9722eecb0cdbbc808615f66e271a0c59b44ca9efde800165ccec495dc78df969",
   "altamino-oficial-pt.png": "9974df81f7ed0a5a27fc8167d13fa87439d5514da7fee492097ee41a70e0b96d",
   "altamino.ico": "f474be29a977b283b6239b9b62660dbd314ce166a94b564810b79b47723753ca",
   "apk/account_login_amino_logo.png": "c802cce896a9c8e3f54b34e5634f818251255a43d6e87527c7bc931318f01754",
@@ -128,13 +130,13 @@
   "apk/ranking_badge_small_lvl9.png": "1667f1451dfc1525769a59e85c7654d4dce3aa7cabbdfca0fb78fac26fd2bb11",
   "apk/story_quiz_ranking_refresh.png": "69af0585c14f6e3b63fa9c62558c54cb8dc57e1c9a0f8795014db1381635d065",
   "apk/user_profile_chat_icon.png": "02cb0a2bab093b7e37ba5c3e2b619a0908fff316822b9743a196acd4f64685e4",
-  "assets/App-DTBDBQSC.js": "721f7b840476430bfe2a4c34f3dfbc315ec11835b15a288f454541b8e26fab25",
-  "assets/Shop-BTeYNZ0Y.js": "a9731a8d9e76537983a13e27226752e26adf2efcc9fbdefb22062a780bb0ead3",
+  "assets/App-BmUYDXT-.js": "87e8c89945245d559081890b910f779ddecf4d095deca52ab00f396cbac53494",
+  "assets/Shop-BYXEyKdx.js": "0cff2c3c1ca8c3adb3199937bafb4a492e4b08d0902089e523b53534bc7fcbbe",
   "assets/Shop-CCuZTRBM.css": "6f5fd8a6bb7f67cbbe9dac73efec9d1af65d621e5b765377a999f511703ba7eb",
-  "assets/direct-DUKBfvQ6.js": "a30e80a57ed4c7fb2b688d67e8ed33870f83b04f7db8b8b94ecbf89cef99dc67",
-  "assets/index-BR5xXv6J.css": "e2e5b5b4a85aab9bbb0f714499f996e63e54bd03615a3752c5ea31066974d875",
-  "assets/index-Khsp3pvt.js": "e8ec38058fc8bf1d711a5b9c9a3fbb3915f0dff3708f037107a0ee4a0ca7f445",
+  "assets/direct-BqBpi4zv.js": "f29408c398e334ca4818f1dfab2a2bce6685a3175a43e0452f9b9891de24a9b8",
+  "assets/index-4wVMak1g.js": "6c616c4919ea7b71f1faa813305592f6947dd81b2488783f53ab6af092dad4e4",
+  "assets/index-v7cUvje4.css": "ec836f5e71b9349f7c6a7e70a04e84a99a82e090b1cda4758ccd079820fddaac",
   "fonts/OFL.txt": "061402327a96aadb0bfb694a960ed289ecd38d383e396243831ab81feb109c41",
   "fonts/Roboto.ttf": "d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134",
-  "index.html": "0638de6a765b1dbd1f9ee9d467e49f045e7c47199c7a36badac3070aa609ad21"
+  "index.html": "221f12ff0e23b8a9d160500f1f4e49c0a176b0a95e07e2f51607be4c4d41a3e7"
 }

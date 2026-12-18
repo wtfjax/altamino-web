@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowUp, CheckCircle2, MessageCircle, X } from 'lucide-react';
-import { direct, canSignIn } from './runtime';
+import { ArrowLeft, ArrowUp, CheckCircle2, Headphones, MessageCircle, X } from 'lucide-react';
+import { direct, canSignIn, extension } from './runtime';
+import CallsGuide from './forum/CallsGuide';
 import { api, ApiError, setCsrf } from './api';
 import { clearVisualCache } from './NativePresentation';
 import type { Profile } from './types';
@@ -326,13 +327,16 @@ export default function Forum() {
     </div>
     {drawer && <Dialog label="Navegação" close={() => openDrawer(false)} className="aa-drawer"><Sidebar {...sidebar} close={() => openDrawer(false)}/></Dialog>}
     {route.overlay.post && <Reader key={route.overlay.post + session} id={route.overlay.post} jump={route.overlay.jump} revision={revision} close={route.close}/>}
-    {route.overlay.page === 'chats' && !checking && !profile && !loginFor && <Dialog label="Chats" close={route.close}>
-      <MessageCircle size={34}/><h2>Suas conversas</h2><p>{canSignIn ? 'Entre para acessar as conversas do AltAmino.' : 'A edição portátil permite trocar mensagens no PC.'} {direct && 'Para chamadas, use o aplicativo.'}</p>
+    {route.overlay.page === 'chats' && !checking && !profile && !loginFor && !modal && <Dialog label="Chats" close={route.close}>
+      <MessageCircle size={34}/><h2>Suas conversas</h2><p>{canSignIn ? 'Entre para acessar as conversas do AltAmino.' : 'A edição portátil permite trocar mensagens no PC.'} {extension && 'Você está na extensão de chamadas em teste.'}</p>
       <button className="aa-pill aa-primary aa-block" onClick={() => login('chat')}>{canSignIn ? 'Entrar na conta' : 'Como usar a conta'}</button>
+      {direct && <button className="aa-pill aa-block" onClick={() => info('calls')}><Headphones size={17}/>Chamadas no PC</button>}
     </Dialog>}
     {profile && (started || inChat) && <section className="aa-chat" aria-label="Chats" hidden={!inChat}>
       <div className="aa-chat-top"><button className="aa-pill" onClick={route.close}><ArrowLeft size={17}/>Voltar ao feed</button>
-        <strong>Chats</strong><span>{inCall ? 'Chamada em andamento' : profile.nickname}</span></div>
+        <strong>Chats</strong><div className="aa-chat-tools"><span>{inCall ? 'Chamada em andamento' : profile.nickname}</span>
+          {direct && <button className="aa-icon" title="Chamadas no PC" aria-label="Chamadas no PC" onClick={() => info('calls')}><Headphones size={19}/></button>}
+        </div></div>
       <Suspense fallback={<div className="aa-empty"><Spinner/>Carregando conversas…</div>}>
         <ChatWorkspace key={session} profile={profile} communities={joined} target={target} visible={inChat} light={light} onTheme={theme}
           onLogout={() => void logout()} onCallChange={call} />
@@ -342,6 +346,7 @@ export default function Forum() {
     {modal?.page === 'shop' && <Suspense fallback={<Dialog label="Loja" close={dismiss}><Loading type="text"/></Dialog>}>
       <Shop target={modal.target} close={dismiss} applied={() => { refreshVisuals(n => n + 1); refresh(n => n + 1); }}/>
     </Suspense>}
+    {modal?.page === 'calls' && <CallsGuide close={dismiss}/>}
     {modal?.page === 'share' && <Share post={modal.post} close={dismiss}/>}
     {modal?.page === 'create' && profile && <Composer id={modal.id} close={dismiss} loading={member.loading} error={member.error} retry={member.retry}/>}
     {modal && (modal.page === 'about' || modal.page === 'privacy' || modal.page === 'profile') && <Info page={modal.page} close={dismiss}/>}

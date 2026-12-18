@@ -4,9 +4,17 @@ O AltAmino Web é um cliente independente que roda no computador. A aplicação 
 
 ## Site estático e edição portátil
 
-No GitHub Pages, o site mostra as áreas públicas e oferece o arquivo portátil. No HTML aberto pelo PC ou em uma hospedagem HTTPS compatível, o navegador envia o login ao AltAmino por HTTPS. O cliente não grava sua senha. O navegador pode oferecer salvá-la. A sessão fica na memória de um processo isolado da aba, por até oito horas. Sair, recarregar ou fechar a aba termina a sessão do cliente. Cada aba exige seu próprio login.
+No GitHub Pages, o site mostra as áreas públicas e oferece os pacotes para PC. No HTML aberto pelo PC ou em uma hospedagem HTTPS compatível, o navegador envia o login ao AltAmino por HTTPS. O cliente não grava sua senha. O navegador pode oferecer salvá-la. A sessão fica na memória de um processo isolado da aba, por até oito horas. Sair, recarregar ou fechar a aba termina a sessão do cliente. Cada aba exige seu próprio login.
 
 O site busca novas mensagens periodicamente quando a conversa está visível. Ao chegar ao fim da conversa, a última mensagem pode ser marcada como lida. Os rascunhos do chat ficam na aba. As notas de voz são convertidas no navegador, se ele oferecer suporte. Nessas edições não há chamadas de áudio e vídeo.
+
+## Extensão experimental para PC
+
+O ícone abre o cliente em uma aba própria. A extensão usa um novo login e não consulta o histórico, outras páginas, cookies nem sessões do aplicativo ou do site. Ao usar a conta, você envia ao AltAmino os dados de autenticação e as ações que escolhe, como pesquisas, mensagens, publicação de conteúdo e uso da carteira. Não há formulário de pagamento por cartão. A política do próprio serviço rege esses dados.
+
+As permissões cobrem o serviço e as mídias do AltAmino e os três endereços seguros de conexão ao vivo. A extensão usa a identificação da sessão durante a abertura de um WebSocket de sua própria aba. O Chrome aplica uma regra de sessão em memória para uma única URL, aba e origem. O Firefox usa um filtro temporário para o mesmo fim. O cliente pede a remoção ao abrir, desistir ou falhar. Em uma falha do navegador, fechar o navegador por completo encerra eventuais regras de sessão restantes.
+
+Abrir os chats pode conectar a conta ao serviço de presença. Entrar em uma chamada revela sua participação à sala. A transmissão da câmera e do microfone depende dos controles e permissões. A integração experimental usa o serviço de mídia LiveKit indicado pelo AltAmino. O painel de formatos consulta as estatísticas WebRTC da aba e não envia o diagnóstico ao projeto. Nenhum token de acesso deve ser compartilhado para solucionar problemas.
 
 ## Preferências e servidor local opcional
 

@@ -1,4 +1,4 @@
-import { direct } from './runtime';
+import { calls } from './runtime';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, ChevronRight, Film, MessageCircle, RefreshCw, Users, X } from 'lucide-react';
@@ -105,7 +105,7 @@ export function RoomDetails({ room, community, icon, close, wide, inCall, invite
       }}><MessageCircle size={17}/>Balão desta conversa<ChevronRight size={15}/></button>
       {inCall ? <button onClick={() => { if (!wide) close(); invite(); }}>
         <ApkIcon name="ic_rtc_invite"/>Convidar para a chamada<ChevronRight size={15}/></button> :
-        !direct && !chat.extensions?.channelType && <button onClick={() => { if (!wide) close(); projection(); }}>
+        calls && !chat.extensions?.channelType && <button onClick={() => { if (!wide) close(); projection(); }}>
           <Film size={17}/>Sala de projeção<ChevronRight size={15}/></button>}
     </div>
     <RoomPeople room={room}/>

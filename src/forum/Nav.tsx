@@ -1,14 +1,14 @@
-import { canSignIn } from '../runtime';
+import { canSignIn, direct, extension } from '../runtime';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowUpRight, Bookmark, Check, ChevronDown, ChevronRight, CircleHelp, CircleUserRound, Compass, Ellipsis,
-  Gamepad2, Globe2, Home, Info, Layers3, LogOut, Menu, MessageCircle, Moon, Music2, Palette, PawPrint, Plus,
+  Gamepad2, Globe2, Headphones, Home, Info, Layers3, LogOut, Menu, MessageCircle, Moon, Music2, Palette, PawPrint, Plus,
   Search, ShieldCheck, Sparkles, Sun, Swords, TrendingUp, UsersRound, Wallet, X } from 'lucide-react';
 import { languages, type Language, navigate, searchHash, spaceHash } from './model';
 import { Avatar, Mark, useDismiss, useForum } from './shared';
 
 import { Store } from '../BrandIcons';
 
-export type InfoPage = 'about' | 'privacy' | 'profile';
+export type InfoPage = 'about' | 'privacy' | 'profile' | 'calls';
 const topics = [
   ['Anime e mangá', 'Anime', Sparkles], ['Jogos', 'Jogos', Gamepad2], ['RPG', 'RPG', Swords],
   ['Arte', 'Arte', Palette], ['K-pop', 'K-pop', Music2], ['Furry', 'Furry', PawPrint],
@@ -45,6 +45,7 @@ export function Sidebar({ route, term, info, close }: {
       <a href="#popular" aria-current={route === 'popular' ? 'page' : undefined}><TrendingUp/><span>Popular</span></a>
       <a href="#explorar" aria-current={route === 'explorar' ? 'page' : undefined}><Compass/><span>Explorar</span></a>
       <button onClick={() => chat()}><MessageCircle/><span>Chats</span></button>
+      {direct && <button onClick={() => info('calls')}><Headphones/><span>Chamadas no PC</span></button>}
       <button onClick={() => shop()}><Store/><span>Loja</span></button>
       <a href="#salvos" aria-current={route === 'salvos' ? 'page' : undefined}><Bookmark/><span>Salvos</span></a>
       <button className="aa-drawer-create" onClick={() => create()}><Plus/><span>Criar publicação</span></button>
@@ -126,6 +127,7 @@ export function Topbar({ term, light, theme, changeLanguage, info, logout, toggl
     </div>
     <SearchBox term={term}/>
     <div className="aa-top-end">
+      {extension && <button className="aa-icon" title="Extensão de chamadas" aria-label="Extensão de chamadas" onClick={() => info('calls')}><Headphones size={20}/></button>}
       <button className="aa-icon aa-open-chat" aria-label="Abrir chats" title="Chats" onClick={() => chat()}><MessageCircle size={22}/></button>
       <button className="aa-pill aa-create" aria-label="Criar publicação" onClick={() => create(joined.some(c => c.ndcId === community) ? community : undefined)}>
         <Plus size={20}/><span>Criar</span></button>

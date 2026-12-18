@@ -146,5 +146,25 @@
 }
 .aa-portable-steps { text-align:left; margin:0 0 20px; padding-left:1.5rem; line-height:1.55; font-size:14px; }
 .aa-portable-steps li+li { margin-top:6px; }
+.aa-calls-guide { width:min(470px,calc(100vw - 24px)); }
+.aa-calls-guide .aa-dialog-body { gap:15px; }
+.aa-guide-top { display:flex; align-items:center; gap:13px; padding-right:18px; }
+.aa-guide-top>span { width:48px; height:48px; flex:none; border-radius:16px; color:var(--accent); background:var(--accent-soft); display:grid; place-items:center; }
+.aa-guide-top small { color:var(--accent); letter-spacing:1.2px; font-size:10px; font-weight:750; }
+.aa-guide-top h2 { margin:3px 0 0; text-align:left; line-height:1.16; }
+.aa-calls-guide .aa-portable-steps { margin:0 0 3px; overflow-wrap:anywhere; }
+.aa-guide-switch { display:flex; padding:4px; border-radius:14px; background:var(--bg); gap:4px; }
+.aa-guide-switch button { flex:1; border-radius:10px; padding:9px; color:var(--muted); font-size:14px; font-weight:650; }
+.aa-guide-switch button[aria-pressed="true"] { background:var(--panel-2); color:var(--text); }
+.aa-guide-switch button:hover { color:var(--accent); }
+.aa-calls-guide .aa-guide-note { display:flex; align-items:flex-start; gap:9px; color:var(--muted); font-size:12px; text-align:left; line-height:1.5; }
+.aa-guide-note svg { flex:none; color:var(--accent); }
+.aa-calls-guide code { color:var(--accent); font-size:13px; overflow-wrap:anywhere; }
+@media(max-width:480px) {
+  .aa-calls-guide .aa-dialog-body { padding:26px 19px 20px; }
+  .aa-guide-top h2 { font-size:20px; }
+  .aa-guide-top>span { width:38px; height:38px; border-radius:12px; }
+  .aa-guide-top small { font-size:9px; }
+}
 .aa-login a.aa-pill { text-decoration:none; }
 .aa-security svg { flex:none; }

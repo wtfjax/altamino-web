@@ -2,7 +2,8 @@ import { allowsAccount } from './policy.js';
 import { createService } from './service.js';
 
 const mode = import.meta.env.MODE === 'production' ? 'static' : import.meta.env.MODE;
-const service = createService({ allowLogin: allowsAccount(mode, self.origin) });
+const service = createService({ allowLogin: allowsAccount(mode, self.origin),
+  onExpire: () => self.postMessage({bridge:"expired"}) });
 self.onmessage = async ({ data }) => {
   if (!Number.isSafeInteger(data?.id)) return;
   try {
