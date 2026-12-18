@@ -69,8 +69,10 @@ export class AltAmino extends EventEmitter {
       throw new ServiceError('Não foi possível conectar ao serviço do AltAmino. Tente novamente.');
     }
     const text = await response.text();
+    const maintenance = () => new ServiceError('O AltAmino está em manutenção. Tente novamente em alguns minutos.', 503);
     let result;
     try { result = JSON.parse(text); } catch {
+      if (response.status === 503) throw maintenance();
       throw new ServiceError('O serviço retornou uma resposta inesperada.');
     }
     const code = Number(result['api:statuscode'] || 0);
@@ -78,6 +80,7 @@ export class AltAmino extends EventEmitter {
       // Nunca repassar o corpo completo: autenticação pode conter dados sensíveis.
       const message = typeof result['api:message'] === 'string'
         ? result['api:message'].slice(0, 350) : 'O AltAmino recusou a solicitação.';
+      if (response.status === 503 || /^maintenance\b|servers are being upgraded/i.test(message)) throw maintenance();
       throw new ServiceError(message, path.endsWith('/auth/login') || code === 105 ? 401 : 502, code || response.status);
     }
     return result;

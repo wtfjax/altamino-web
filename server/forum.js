@@ -3,6 +3,9 @@ import { identifier, scope } from './protocol.js';
 import { ServiceError } from './upstream.js';
 import { safeThread } from './chat-model.js';
 import { registerDirectChats } from './direct-chats.js';
+import { attachTheme, registerCommunityArt } from './community-art.js';
+import { registerSections } from './community-sections.js';
+import { registerShop } from './shop.js';
 import { commentCard, mediaUrl, positiveId, postCard, publicSpace, rankPosts, requiredText, spaceCard } from './forum-model.js';
 
 const languages = new Set(['pt', 'en', 'es', 'ru', 'fr', 'ar', 'zh-Hans']);
@@ -115,6 +118,7 @@ export function registerForum(app, { viewer, session, guestFactory }) {
       const member = client !== guest && (data.isCurrentUserJoined === true || item?.membershipStatus === 1);
       if (item?.ndcId !== id || (!member && !publicSpace(item))) throw new ServiceError('Comunidade indisponível.', 404);
       const result = spaceCard({ ...item, membershipStatus: member ? 1 : 0 }, { details: true, member });
+      attachTheme(result, item);
       if (!result) throw new ServiceError('Comunidade indisponível.', 404);
       return result;
     });
@@ -150,6 +154,9 @@ export function registerForum(app, { viewer, session, guestFactory }) {
   }
 
   registerDirectChats(app, { session, info });
+  const releaseThemes = registerCommunityArt(app, { reader, info });
+  registerSections(app, { reader, info, read, pageOffset, rows });
+  const releaseShop = registerShop(app, { reader, session, info, read, pageOffset, rows, invalidate });
   app.get('/api/communities', session, async (req, res) => {
     res.json({ communities: await joined(req.session.client) });
   });
@@ -204,12 +211,12 @@ export function registerForum(app, { viewer, session, guestFactory }) {
     const client = reader(req);
     const start = pageOffset(req.query.start);
     const reply = req.params.commentId ? '/' + identifier(req.params.commentId) + '/response' : '';
-    const { path } = await item(client, req.params.ndcId, req.params.id);
+    const { path, community } = await item(client, req.params.ndcId, req.params.id);
     const url = path + '/comment' + reply + '?sort=newest&size=' + discussionSize + '&start=' + start;
     const result = await read(client, url, 8, async () => {
       const data = await client.request(url);
       const raw = rows(data, 'commentList');
-      return { comments: raw.map(c => commentCard(c)).filter(Boolean), more: raw.length === discussionSize, next: start + discussionSize };
+      return { comments: raw.map(c => commentCard(c, true, community)).filter(Boolean), more: raw.length === discussionSize, next: start + discussionSize };
     });
     res.json(result);
   }
@@ -295,10 +302,10 @@ export function registerForum(app, { viewer, session, guestFactory }) {
   app.post('/api/posts/:ndcId/:id/comments', session, async (req, res) => {
     const content = requiredText(req.body?.content, 5000, 'Comentário');
     const respondTo = req.body?.respondTo != null ? identifier(req.body.respondTo) : undefined;
-    const { client, path } = await memberPost(req);
+    const { client, path, community } = await memberPost(req);
     const result = await client.request(path + '/comment', { method: 'POST', body: { content, ...(respondTo ? { respondTo } : {}) } });
     invalidate(client);
-    const comment = commentCard(result.comment);
+    const comment = commentCard(result.comment, true, community);
     if (!comment) throw new ServiceError('Comentário não confirmado. Confira a conversa antes de enviar de novo.');
     res.json({ comment });
   });
@@ -310,7 +317,8 @@ export function registerForum(app, { viewer, session, guestFactory }) {
     if (!community.joined) throw forbidden();
     const data = await client.request(scope(community.ndcId) + '/chat/thread?type=public-all&start=' + start + '&size=' + chatSize);
     const raw = rows(data, 'threadList');
-    const chats = raw.filter(c => c?.threadId && !c.status && (c.type == null || c.type === 2)).map(c => ({
+    const chats = raw.filter(c => c?.threadId && !c.status && !c.needHidden && !c.hidden && !c.isBlocked && !c.isBlocking &&
+      (c.ndcId == null || c.ndcId === community.ndcId) && (c.type == null || c.type === 2)).map(c => ({
       threadId: c.threadId, title: c.title || 'Chat público', icon: mediaUrl(c.icon), membersCount: c.membersCount,
       membershipStatus: c.membershipStatus, live: Boolean(c.extensions?.channelType),
     }));
@@ -333,5 +341,5 @@ export function registerForum(app, { viewer, session, guestFactory }) {
     if (thread?.threadId !== id || thread.membershipStatus !== 1) throw new ServiceError('Não foi possível confirmar o acesso ao chat.');
     res.json({ chat: safeThread(thread) });
   });
-  return () => { guest?.close(); };
+  return () => { guest?.close(); releaseThemes(); releaseShop(); };
 }

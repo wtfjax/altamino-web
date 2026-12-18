@@ -16,7 +16,8 @@ export function safeProfile(p) {
   if (!p) return;
   const ext = p.extensions;
   return {
-    ...fields(p, ['uid', 'icon', 'level', 'reputation', 'role', 'accountMembershipStatus', 'isNicknameVerified']),
+    ...fields(p, ['uid', 'icon', 'role', 'accountMembershipStatus', 'isNicknameVerified']),
+    ...(!ext?.__disabledLevel__ ? fields(p, ['level', 'reputation']) : {}),
     nickname: typeof p.nickname === 'string' ? p.nickname : 'Membro',
     avatarFrame: visual(p.avatarFrame),
     extensions: ext && {

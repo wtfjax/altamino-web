@@ -1,9 +1,12 @@
 // Conversion between AltAmino's Android API and the small public web responses.
 // Never forward whole profiles, community configurations or moderation metadata.
 import { ServiceError } from './upstream.js';
+import { communityHome, themeColor } from './community-navigation.js';
 
 const mediaHosts = new Set(['media.altamino.top', 's1.narvii.com', 'static.narvii.com']);
 const idPattern = /^[a-zA-Z0-9_-]{1,100}$/;
+// This Amino+ selection explicitly suppresses the ring and is absent from the public catalog.
+const invisibleFrame = '9df31168-9453-4213-b234-f5413cb43353';
 const compact = (s, size = 250) => typeof s === 'string'
   ? s.slice(0, size).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/g, '').trim() : '';
 const count = v => Number.isSafeInteger(v) ? v : 0;
@@ -29,8 +32,26 @@ export function pictures(...groups) {
   }
   return result;
 }
-export function person(author) {
-  return { nickname: compact(author?.nickname, 100) || 'Membro', icon: mediaUrl(author?.icon) };
+export function person(author, community) {
+  const result = { nickname: compact(author?.nickname, 100) || 'Membro', icon: mediaUrl(author?.icon) };
+  const selected = author?.avatarFrame || author?.iconFrame;
+  const frame = selected?.frameId === invisibleFrame ? undefined : selected;
+  const frameIcon = mediaUrl(frame?.icon);
+  const preview = typeof frame?.frameId === 'string' && idPattern.test(frame.frameId) && community?.ndcId ?
+    '/api/shop/' + community.ndcId + '/frames/art/' + frame.frameId + '?start=0' : undefined;
+  if (frameIcon || preview) result.frame = { icon: frameIcon, name: compact(frame.name, 100), preview };
+  const levels = community?.home?.levels;
+  if (levels !== null && community?.levelsEnabled !== false && !author?.extensions?.__disabledLevel__ &&
+      Number.isSafeInteger(author?.level) && author.level > 0 && author.level <= 100 &&
+      (author.ndcId == null || !community || author.ndcId === community.ndcId)) {
+    result.level = author.level;
+    if (Number.isFinite(author.reputation) && author.reputation >= 0) result.rep = Math.floor(author.reputation);
+    const rank = levels?.find(r => r.level === author.level);
+    if (rank?.title) result.rank = rank.title;
+    const next = levels?.find(r => r.level === author.level + 1);
+    if (rank && next && next.rep > rank.rep) { result.floor = rank.rep; result.next = next.rep; }
+  }
+  return result;
 }
 
 export function publicSpace(raw) {
@@ -45,17 +66,21 @@ export function spaceCard(raw, { details = false, member = false } = {}) {
   const allowed = joined || (raw.joinType ?? 0) === 0;
   return {
     ndcId: raw.ndcId, name: compact(raw.name, 110), icon: mediaUrl(raw.icon),
+    ...(themeColor(raw.themePack?.themeColor) ? { themePack: { themeColor: themeColor(raw.themePack.themeColor) } } : {}),
     membersCount: count(raw.membersCount), language: compact(raw.primaryLanguage, 12),
     tagline: compact(raw.tagline, 200), joined, joinType: raw.joinType ?? 0,
     open: allowed, public: publicSpace(raw) && (raw.joinType ?? 0) === 0,
+    ...(raw.configuration?.module?.ranking?.enabled === false ? { levelsEnabled: false } : {}),
     cover: pictures(raw.promotionalMediaList, raw.launchPage?.mediaList, raw.mediaList)[0]?.url,
+    ...(details && allowed ? { home: communityHome(raw) } : {}),
     ...(details ? { description: allowed ? compact(raw.content, 15000) : '', created: isoTime(raw.createdTime),
       link: /^[a-zA-Z0-9_-]{1,100}$/.test(raw.endpoint || '') ? 'https://altamino.top/c/' + raw.endpoint : undefined } : {}),
   };
 }
 
 export function postCard(raw, community) {
-  if (!raw || raw.needHidden || (raw.status ?? 0) !== 0 || (raw.ndcId != null && raw.ndcId !== community.ndcId)) return null;
+  if (!raw || raw.needHidden || raw.hidden || raw.isBlocked || raw.isBlocking || (raw.status ?? 0) !== 0 ||
+      (raw.ndcId != null && raw.ndcId !== community.ndcId)) return null;
   const id = raw.blogId || raw.itemId;
   if (typeof id !== 'string' || !idPattern.test(id)) return null;
   const title = compact(raw.title || raw.label || raw.refObject?.label, 500);
@@ -67,20 +92,20 @@ export function postCard(raw, community) {
   return {
     id, type: raw.refObjectType === 2 || raw.itemId ? 2 : count(raw.type), title, content, images,
     community: { ndcId: community.ndcId, name: community.name, icon: community.icon, joined: community.joined, public: community.public, joinType: community.joinType },
-    author: person(raw.author), date: isoTime(raw.createdTime), votes: count(raw.votesCount), vote: Math.sign(count(raw.votedValue)),
+    author: person(raw.author, community), date: isoTime(raw.createdTime), votes: count(raw.votesCount), vote: Math.sign(count(raw.votedValue)),
     comments: Math.max(0, count(raw.commentsCount)), featured: raw.extensions?.featuredType === 1,
     ...(raw.extensions?.featuredType === 2 ? { pinned: true } : {}),
     ...(options.length ? { poll: { options, end: isoTime(raw.endTime) } } : {}),
   };
 }
 
-export function commentCard(raw, preview = true) {
+export function commentCard(raw, preview = true, community) {
   if (!raw || raw.needHidden || raw.status || !idPattern.test(raw.commentId || '')) return null;
   return {
-    id: raw.commentId, content: compact(raw.content, 15000), author: person(raw.author),
+    id: raw.commentId, content: compact(raw.content, 15000), author: person(raw.author, community),
     date: isoTime(raw.createdTime), images: pictures(raw.mediaList), votes: count(raw.votesSum),
     replies: count(raw.subcommentsCount),
-    preview: preview ? list(raw.subcommentsPreview).slice(0, 1).map(c => commentCard(c, false)).filter(Boolean) : [],
+    preview: preview ? list(raw.subcommentsPreview).slice(0, 1).map(c => commentCard(c, false, community)).filter(Boolean) : [],
   };
 }
 

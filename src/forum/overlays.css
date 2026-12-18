@@ -1,0 +1,146 @@
+/* Modals, composer and reader */
+.aa-dialog {
+  width:min(435px,calc(100vw - 32px)); max-width:100%; max-height:calc(100dvh - 54px);
+  padding:0; background:var(--menu); border:1px solid var(--line);
+  border-radius:24px; box-shadow:0 20px 100px #0006; color:var(--text);
+  overscroll-behavior:contain; overflow-y:auto; scrollbar-width:thin;
+}
+.aa-dialog::backdrop { background:#030508a6; backdrop-filter:blur(2px); }
+.aa-dialog-body { position:relative; padding:34px; display:flex; flex-direction:column; gap:18px; }
+.aa-dialog-body>.aa-close { position:absolute; right:13px; top:13px; height:32px; width:32px; z-index:4; background:var(--panel-2); }
+.aa-dialog-body>.aa-close:hover:not(:disabled) { background:var(--panel-3); }
+.aa-dialog-body>h2 { font-size:23px; margin-right:24px; overflow-wrap:anywhere; }
+.aa-dialog-body>p,.aa-form>p { line-height:1.55; color:var(--copy); font-size:15px; }
+.aa-form { display:flex; flex-direction:column; gap:17px; }
+.aa-form label { display:flex; flex-direction:column; gap:8px; font-size:13px; font-weight:550; }
+.aa-form :is(input,select,textarea),.aa-dialog .aa-url {
+  width:100%; padding:12px 13px; font-size:15px; border-radius:12px; line-height:1.4; background:var(--panel-2);
+  border:1px solid var(--line-bold); color:var(--text); font-weight:400; resize:vertical;
+}
+.aa-form :is(input,select,textarea):focus,.aa-dialog .aa-url:focus { border-color:var(--accent); }
+.aa-form input[hidden] { display:none; }
+.aa-password { position:relative; }
+.aa-password input { padding-right:48px; }
+.aa-password button { position:absolute; bottom:5px; right:5px; color:var(--muted); }
+.aa-login .aa-dialog-body { gap:13px; }
+.aa-login .aa-dialog-body>img,.aa-join-dialog .aa-dialog-body>.aa-avatar { margin-bottom:4px; }
+.aa-login .aa-dialog-body>p { margin-top:-9px; }
+.aa-login .aa-form { margin-top:12px; }
+.aa-login .aa-security { display:flex; gap:8px; font-size:12px; line-height:1.5; margin:4px 0; }
+.aa-login .aa-link { align-self:center; }
+.aa-form-buttons { display:flex; flex-wrap:wrap; gap:12px; justify-content:flex-end; }
+.aa-form-buttons button { min-height:40px; }
+.aa-compose-dialog { width:min(640px,calc(100vw - 32px)); }
+.aa-compose-dialog .aa-form-buttons { justify-content:space-between; }
+.aa-compose-dialog .aa-primary { padding-inline:24px; }
+.aa-previews { display:flex; flex-wrap:wrap; gap:9px; }
+.aa-preview { position:relative; display:block; }
+.aa-preview>img { width:84px; height:84px; object-fit:cover; border-radius:10px; }
+.aa-preview button { position:absolute; width:24px; height:24px; top:4px; right:4px; color:#fff; background:#0b1014c9; }
+.aa-info .aa-dialog-body>svg { color:var(--accent); }
+.aa-info .aa-dialog-body>p { font-size:14px; }
+.aa-dialog.aa-reader,.aa-dialog.aa-about-dialog { width:min(792px,calc(100vw - 48px)); background:var(--bg); }
+.aa-reader>.aa-dialog-body { padding:0 34px 32px; gap:0; }
+.aa-reader>.aa-dialog-body>.aa-close { position:sticky; align-self:flex-end; top:13px; margin:13px -18px -45px 0; height:35px; width:35px; }
+.aa-reader .aa-full { padding-top:16px; border:0; }
+.aa-full>.aa-byline { padding-right:35px; margin-bottom:18px; }
+.aa-full-author { display:none; }
+@media (max-width:1200px) {
+  .aa-full-author { display:flex; align-items:center; gap:7px; font-size:13px; color:var(--copy); margin:-4px 0 14px; }
+  .aa-full-author bdi { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .aa-full .aa-byline .aa-author { display:none; }
+}
+.aa-full .aa-post-title { font-size:25px; line-height:1.24; margin-bottom:17px; }
+.aa-reader>.aa-dialog-body>:is(.aa-fail,.aa-loading) { margin-top:62px; }
+.aa-rich { font-size:15px; line-height:1.53; color:var(--copy); overflow-wrap:anywhere; white-space:pre-wrap; }
+.aa-rich>div:empty { height:1em; }
+.aa-rich a { color:var(--link); text-decoration:underline; }
+.aa-inline-img .aa-image-main { max-height:78dvh; }
+.aa-inline-img,.aa-inline-img .aa-image { width:fit-content; max-width:100%; margin-inline:auto; background:transparent; }
+.aa-full .aa-actions { margin-top:20px; }
+.aa-dialog.aa-lightbox { width:100vw; height:100dvh; max-height:none; background:#080b0eee; border-radius:0; border:0; }
+.aa-lightbox .aa-dialog-body { padding:0; min-height:100%; justify-content:center; }
+.aa-lightbox .aa-close,.aa-lightbox .aa-close:hover:not(:disabled) { background:#15171dec; color:#fff; width:44px; height:44px; top:15px; right:20px; }
+.aa-zoomed { width:100%; height:100dvh; display:grid; place-items:center; background:transparent; }
+.aa-zoomed>img { max-width:100%; max-height:100dvh; object-fit:contain; }
+.aa-zoomed .aa-gallery-count { right:auto; left:20px; top:20px; }
+.aa-zoomed .aa-gallery-btn { width:45px; height:45px; }
+.aa-zoomed .aa-gallery-btn.prev { left:20px; }
+.aa-zoomed .aa-gallery-btn.next { right:20px; }
+.aa-dialog.aa-drawer {
+  position:fixed; inset:0 auto 0 0; margin:0; border-radius:0 16px 16px 0; border:0;
+  width:min(305px,86vw); height:100dvh; max-height:100dvh; background:var(--bg);
+}
+.aa-drawer>.aa-dialog-body { padding:8px 16px 32px; }
+.aa-drawer>.aa-dialog-body>.aa-close { display:none; }
+.aa-drawer-top { display:flex; align-items:center; justify-content:space-between; padding:6px; }
+.aa-nav .aa-drawer-top .aa-brand img { height:32px; width:32px; }
+.aa-nav .aa-drawer-top .aa-brand span { font-size:25px; }
+
+/* Conversation below a post */
+.aa-discussion { border-top:1px solid var(--line); margin:8px 0; padding-top:20px; scroll-margin-top:12px; }
+.aa-discussion h3 { font-size:18px; margin-bottom:16px; }
+.aa-discussion h3 span { color:var(--muted); font-weight:450; margin-left:5px; font-size:16px; }
+.aa-comment-login { width:100%; display:flex; gap:10px; align-items:center; border-radius:28px; padding:13px 16px; color:var(--muted); border:1px solid var(--line-bold); text-align:left; }
+.aa-comment-login:hover { color:var(--text); background:var(--panel); }
+.aa-discussion form { display:flex; flex-direction:column; align-items:flex-end; border-radius:20px; padding:12px; border:1px solid var(--line-bold); }
+.aa-discussion form:focus-within { border-color:var(--muted); }
+.aa-discussion form textarea { background:transparent; font-size:15px; outline:0; padding:4px; width:100%; border:0; resize:vertical; min-height:50px; max-height:42dvh; }
+.aa-discussion form>.aa-pill { min-height:34px; font-size:13px; }
+.aa-replying { display:flex; width:100%; align-items:center; justify-content:space-between; color:var(--muted); padding:5px; font-size:13px; }
+.aa-comment { margin-top:23px; }
+.aa-comment header { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+.aa-comment header b { font-size:13px; color:var(--text); }
+.aa-comment header time { flex-shrink:0; }
+.aa-comment-body { padding:0 0 0 22px; margin:4px 0 0 15px; border-left:1px solid var(--line); }
+.aa-comment .aa-rich { line-height:1.5; font-size:14px; color:var(--text); }
+.aa-comment .aa-gallery { max-width:365px; }
+.aa-comment-links { display:flex; align-items:center; gap:14px; margin-top:8px; }
+.aa-comment-links button { display:inline-flex; gap:5px; color:var(--muted); font-size:12px; font-weight:600; min-height:26px; align-items:center; }
+.aa-comment-links button:hover { color:var(--text); }
+.aa-replies .aa-comment { margin-top:12px; }
+
+/* Feedback */
+.aa-toast {
+  display:flex; align-items:center; gap:12px; padding:10px 12px 10px 18px;
+  position:fixed; bottom:26px; left:50%; transform:translateX(-50%); z-index:110;
+  background:var(--menu); color:var(--text); border:1px solid var(--line-bold); box-shadow:var(--shadow);
+  border-radius:16px; width:max-content; max-width:min(520px,calc(100% - 28px)); font-size:14px;
+}
+.aa-toast>svg { color:var(--accent); }
+.aa-toast .aa-icon { height:29px; width:29px; }
+.aa-more { display:flex; align-items:center; flex-direction:column; gap:10px; margin:24px auto; }
+.aa-more>p { color:var(--danger); }
+.aa-hint { margin:16px 0; color:var(--muted); font-size:14px; }
+.aa-empty { padding:56px 20px; display:flex; flex-direction:column; gap:16px; justify-content:center; align-items:center; text-align:center; color:var(--muted); }
+.aa-empty>h2 { font-size:19px; color:var(--text); }
+.aa-empty>svg { color:var(--dim); }
+.aa-empty>p { max-width:430px; }
+.aa-fail { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:14px; font-size:14px; background:color-mix(in srgb,var(--danger) 7%, transparent); border-radius:13px; color:var(--danger); margin:10px 0; }
+.aa-fail>div { flex:1 0 150px; overflow-wrap:anywhere; }
+.aa-fail>.aa-pill { font-size:12px; min-height:32px; }
+.aa-loading { display:grid; gap:22px; margin:14px 0; }
+.aa-loading>div { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.aa-loading span { flex:1; display:grid; gap:7px; }
+.aa-loading i,.aa-placeholder { display:block; background:var(--panel-2); animation:aa-pulse 1.6s infinite alternate; }
+.aa-loading>div>i:first-child { height:36px; width:36px; border-radius:50%; }
+.aa-loading span i { height:10px; width:64%; border-radius:10px; }
+.aa-loading span i:last-child { width:44%; }
+.aa-loading-feed>div>i:last-child { height:min(350px,43dvh); border-radius:16px; width:100%; }
+.aa-loading-community { grid-template-columns:repeat(auto-fit,minmax(245px,1fr)); }
+.aa-loading-community>div { background:var(--panel); padding:120px 18px 22px; border-radius:16px; }
+@keyframes aa-pulse { from { opacity:.5 } to { opacity:.92 } }
+
+@media (max-width:725px) {
+  .aa-dialog:not(.aa-drawer,.aa-lightbox) { width:calc(100vw - 24px); max-height:calc(100dvh - 28px); border-radius:20px; }
+  .aa-dialog.aa-reader { width:100%; height:100dvh; max-height:100dvh; border:0; border-radius:0; }
+  .aa-reader>.aa-dialog-body { padding:0 16px 24px; }
+  .aa-reader>.aa-dialog-body>.aa-close { margin-right:-6px; right:8px; }
+  .aa-full .aa-post-title { font-size:21px; }
+  .aa-full .aa-byline { margin-bottom:12px; padding-right:36px; }
+  .aa-comment-body { padding-left:13px; }
+  .aa-dialog:not(.aa-reader,.aa-drawer,.aa-lightbox)>.aa-dialog-body { padding:26px 22px; gap:14px; }
+  .aa-form :is(input,select,textarea),.aa-dialog .aa-url,.aa-discussion textarea { font-size:16px; }
+  .aa-discussion .aa-comment-login { font-size:13px; }
+  .aa-toast { bottom:16px; }
+}

@@ -99,7 +99,7 @@ export function createApp({ clientFactory = () => new AltAmino({ rtcTransport: p
   }
 
   app.get('/api/status', (_req, res) => res.json({
-    name: 'AltAmino Web', version: '1.0.0', experimental: true,
+    name: 'AltAmino Web', version: '1.1.0', experimental: true,
     source: { package: 'com.altamino.amino.master', version: '3.4.33730' },
     service: 'service.altamino.top', rtc: 'rtc.kioraa.xyz',
     compatibility: 'Cliente independente. Interoperabilidade de chamadas e projeção com Android em validação.',

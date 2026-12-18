@@ -3,8 +3,10 @@
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 
 const origin = 'http://127.0.0.1:4318';
+const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const probeOnly = process.argv.includes('--probe');
 
 async function running() {
@@ -13,9 +15,13 @@ async function running() {
       signal: AbortSignal.timeout(2500), redirect: 'error',
     });
     const data = response.ok && (await response.json());
-    if (data?.name === 'AltAmino Web' && data.source?.package === 'com.altamino.amino.master') return true;
+    if (data?.name === 'AltAmino Web' && data.source?.package === 'com.altamino.amino.master') {
+      if (data.version === version) return true;
+      throw new Error('Outra versão do AltAmino Web já está em execução na porta 4318. Feche o servidor antigo antes de iniciar esta versão.');
+    }
   } catch (err) {
     if (err?.cause?.code === 'ECONNREFUSED') return false;
+    if (err.message?.startsWith('Outra versão')) throw err;
   }
   throw new Error('A porta 4318 está ocupada ou sem resposta. Não foi possível confirmar o AltAmino Web.');
 }

@@ -1,12 +1,15 @@
 {
   "name": "altamino-web",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server/index.js",
+    "dev": "vite --host 127.0.0.1",
+    "server": "node --env-file-if-exists=.env server/index.js",
+    "build": "tsc --noEmit && vite build",
+    "start": "node --env-file-if-exists=.env server/index.js",
     "test": "node --test test/*.test.js",
-    "check": "npm run test"
+    "check": "npm run test && npm run build"
   },
   "dependencies": {
     "agora-rtc-sdk-ng": "^4.24.10",
