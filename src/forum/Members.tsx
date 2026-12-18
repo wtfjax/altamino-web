@@ -1,52 +1,18 @@
 import { useState, type ReactNode } from 'react';
-import { Award, Check, Sparkles } from 'lucide-react';
+import { Award, Check } from 'lucide-react';
 import { count, type Person, type Space } from './model';
-import { Avatar, Dialog, Failure, Spinner, useForum, useRemote } from './shared';
+import { Dialog, Failure, Spinner, useForum, useRemote } from './shared';
 
-export function Portrait({ person, size = 34 }: { person: Person; size?: number }) {
-  const [missing, hide] = useState<string[]>([]);
-  const frame = [person.frame?.preview, person.frame?.icon].find(src => src && !missing.includes(src));
-  const photo = <Avatar src={person.icon} name={person.nickname} size={size}/>;
-  return !frame ? photo : <span className="aa-portrait" aria-hidden="true">
-    {photo}<img className="aa-frame" src={frame} referrerPolicy="no-referrer" alt="" loading="lazy" decoding="async" onError={() => hide(a => [...a, frame])}/>
-  </span>;
-}
-
-export function Badge({ person, large }: { person: Pick<Person, 'level' | 'rank' | 'rep'>; large?: boolean }) {
-  const { level, rank, rep } = person;
-  if (!level) return null;
-  const label = ['Nível ' + level, rank, rep !== undefined ? count(rep) + ' REP' : ''].filter(Boolean).join(' · ');
-  return level <= 20 ? <img className={'aa-level' + (large ? ' aa-level-big' : '')} title={label}
-    src={'/apk/ranking_badge_' + (large ? 'large' : 'small') + '_lvl' + level + '.png'} alt={'Nível ' + level}/>
-    : <span className="aa-level-number" title={label}>Nv. {level}</span>;
-}
-
-export function Identity({ person: p }: { person: Person }) {
-  const progress = p.next !== undefined && p.floor !== undefined && p.rep !== undefined && p.next > p.rep && p.rep >= p.floor;
-  return <div className="aa-identity">
-    <Portrait person={p} size={66}/>
-    <div>
-      <h3 dir="auto">{p.nickname}</h3>
-      {!!p.level && <div className="aa-rank-name"><Badge person={p} large/>
-        <span>{p.rank || ('Nível ' + p.level)}{p.rep !== undefined && <small>{count(p.rep)} REP</small>}</span>
-      </div>}
-    </div>
-    {progress && <div className="aa-reputation">
-      <progress max={p.next! - p.floor!} value={p.rep! - p.floor!} aria-label="Progresso para o próximo nível"/>
-      <small>{p.next! - p.rep! === 1 ? 'Falta' : 'Faltam'} {count(p.next! - p.rep!)} REP para o nível {p.level! + 1}</small>
-    </div>}
-  </div>;
-}
+import { Badge, Identity } from './Identity';
+import { ProfileSheet } from './Profile';
+export { Badge, Identity, Portrait } from './Identity';
 
 export function MemberButton({ person, className = '', children }: { person: Person; className?: string; children: ReactNode }) {
   const [open, show] = useState(false);
   return <>
-    <button type="button" className={'aa-person ' + className} title={person.nickname}
+    <button type="button" className={'aa-person ' + className} title={'Ver perfil de ' + person.nickname} aria-label={'Ver perfil de ' + person.nickname}
       onClick={() => show(true)}>{children}</button>
-    {open && <Dialog label="Perfil na comunidade" className="aa-member-sheet" close={() => show(false)}>
-      <h2>Perfil na comunidade</h2><Identity person={person}/>
-      {person.frame?.name && <div className="aa-frame-caption"><Sparkles size={17}/>Moldura · {person.frame.name}</div>}
-    </Dialog>}
+    {open && <ProfileSheet person={person} close={() => show(false)}/>}
   </>;
 }
 

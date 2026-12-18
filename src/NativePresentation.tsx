@@ -56,8 +56,8 @@ export function NativeAvatar({ name, url, profile, className = '' }: { name: str
   </span>;
 }
 
-export function Nickname({ profile, fallback = 'Participante' }: { profile?: Profile; fallback?: string }) {
-  const level = Number(profile?.level);
+export function Nickname({ profile, fallback = 'Participante', showLevel = true }: { profile?: Profile; fallback?: string; showLevel?: boolean }) {
+  const level = showLevel ? Number(profile?.level) : 0;
   const badge = profile?.extensions?.profileBadge;
   const badgeImage = mediaUrl(badge?.icon || badge?.imageUrl);
   return <span className="native-nickname">

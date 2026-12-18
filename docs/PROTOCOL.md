@@ -20,7 +20,7 @@ Correção baseada no APK: `classes.dex` contém `X-Kioraa-RTC` e `livekit/1`, e
 
 A credencial é identificada pelo formato: token Agora 006 fornece appId/channelUid/channelName; JWT é encaminhado à ponte LiveKit em wss://rtc.kioraa.xyz. O validador de mídia continua sendo o provedor, não a leitura local dos campos do token. Nenhum token RTC é retransmitido em SSE.
 
-Tipos de sala: voz 1, avatar/live 3, vídeo 4, projeção 5. Audiência 2 é usada na entrada automática. Apresentador 1 só é solicitado após confirmação. Microfone/câmera não são ligados na conexão nem na promoção.
+As salas usam voz 1, avatar/live 3, vídeo 4 e projeção 5. Ao clicar em Entrar, a pessoa recebe o papel de ouvinte (2). A mudança para apresentador (1) exige confirmação. Microfone e câmera começam desligados na conexão e na promoção.
 
 ## Aprovação
 
@@ -38,7 +38,7 @@ Playlist 122→119, atualização 120→121. YouTube usa /media/youtube/{videoId
 
 ## Validação
 
-Login e mensagens reais em tempo real foram confirmados pelo usuário. Os testes automatizados cobrem contratos e arquivos sintéticos de áudio; não substituem verificar chamadas, aprovação cruzada e projeção com participantes reais. Não afirmar paridade completa enquanto isso não for comprovado.
+O teste da versão 0.5.0 usou conteúdo público e uma conta fictícia local para ações que alteram o estado do serviço. Os testes automatizados cobrem contratos e arquivos sintéticos de áudio. Chamadas, aprovação entre contas e projeção com participantes do Android ainda exigem um teste de interoperabilidade.
 
 ## Erros de captura e transporte
 

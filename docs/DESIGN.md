@@ -5,7 +5,7 @@
 Versão analisada: `com.altamino.amino.master` **3.4.33730**. Os APKs originais permanecem fora do projeto e não foram alterados. `APK-SOURCE.json` registra seus hashes.
 
 - `apk-colors.json`: paleta extraída de `resources.arsc` (login `account_bg=#231075`, voz/ações `amino_green=#00CE7D`). O cabeçalho da comunidade usa `themePack.themeColor` real quando disponível.
-- `apk-assets.json`: **102 recursos originais**, com caminho no APK, arquivo de destino e SHA-256.
+- **124 recursos originais** estão registrados em `apk-assets.json`, com caminho no APK, arquivo de destino e SHA-256. A conferência comparou cada arquivo do site aos bytes do recurso dentro do APK.
 - `apk-layouts/`: XML Android binário decodificado, com IDs traduzidos pelos nomes de `resources.arsc`.
 - `apk-layouts/bubble-render.txt`: instruções de `BubbleService.getBubbleDrawable` extraídas do DEX; referência para escala, espelhamento e nove fatias.
 - `public/apk/`: cópias dos ícones, logos, selos de nível e Amino+ efetivamente usados.
@@ -27,6 +27,12 @@ Não foi necessário presumir que algum repositório de terceiros fosse o aplica
 | `fragment_email_login.xml`: 24 dp, botão 52 dp/16 dp | Formulário de login compacto; removido o landing page inventado |
 | `BubbleService`: imagem de origem 320 dpi; espelha recebidas | Nove fatias, escala 0,5 para CSS dp e insets top/right/bottom/left; insets laterais trocados nas recebidas |
 | `AvatarFrameConfig.avatarFramePath` | A moldura vem do ZIP, não da capa de catálogo |
+
+## Interface vertical
+
+No computador, a conversa tem largura de até 460 px e o perfil de até 430 px. As imagens conservam as proporções e podem ter as bordas recortadas. Se a capa e o papel de parede do perfil forem iguais, o cliente usa uma única imagem de fundo. A ampliação permite ver a imagem inteira. A tela pequena aproveita o espaço disponível.
+
+O ícone da loja usa `drawer_store.gif` e respeita a preferência por movimento reduzido. A carteira usa `amino_coin_big.png` e `amino_coin_small.png`. Na conversa, `ic_chat_input_voice.png` e `ic_chat_input_tip.png` ficam junto ao campo vazio. Os controles da sala ocupam esse espaço durante chamadas.
 
 ## Dados reais usados
 

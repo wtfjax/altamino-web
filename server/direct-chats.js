@@ -38,6 +38,14 @@ function checked(thread, ndcId, person) {
 export function registerDirectChats(app, { session, info }) {
   const invitations = new WeakMap();
   const contacts = new WeakMap();
+  function remember(client, ndcId, profiles) {
+    if (!contacts.has(client)) contacts.set(client, new Map());
+    const known = contacts.get(client);
+    for (const p of profiles) {
+      known.set(ndcId + '/' + p.uid, { person: p, time: Date.now() });
+      if (known.size > 180) known.delete(known.keys().next().value);
+    }
+  }
   app.get('/api/chats/people', session, async (req, res) => {
     const client = req.session.client;
     const ndcId = namespace(req.query.ndcId);
@@ -51,12 +59,7 @@ export function registerDirectChats(app, { session, info }) {
     const result = await client.request(scope(ndcId) + '/user-profile/search?' + params);
     if (!Array.isArray(result.userProfileList)) throw new ServiceError('O serviço não retornou os perfis.');
     const people = result.userProfileList.map(p => contact(p, client.profile.uid)).filter(Boolean);
-    if (!contacts.has(client)) contacts.set(client, new Map());
-    const known = contacts.get(client);
-    for (const p of people) {
-      known.set(ndcId + '/' + p.uid, { person: p, time: Date.now() });
-      if (known.size > 180) known.delete(known.keys().next().value);
-    }
+    remember(client, ndcId, people);
     res.json({ people, cursor: result.paging?.nextPageToken || null });
   });
 
@@ -85,4 +88,8 @@ export function registerDirectChats(app, { session, info }) {
       res.json({ chat: checked(thread, ndcId, entry.person), ndcId });
     } finally { invitations.delete(client); }
   });
+  return (client, ndcId, raw) => {
+    const p = contact(raw, client.profile.uid);
+    if (p) remember(client, ndcId, [p]);
+  };
 }

@@ -96,7 +96,7 @@ function FeedTools({ sort, setSort, reload, loading }: { sort: Sort; setSort: (s
   const { compact, setCompact } = useForum();
   return <div className="aa-sort" aria-label="Organizar publicações">
     <div className="aa-sort-group">
-      {([['hot', 'Em alta', Flame], ['new', 'Recentes', Clock3], ['top', 'Mais votados', TrendingUp]] as const).map(([key, name, Icon]) =>
+      {([['hot', 'Em alta', Flame], ['new', 'Recentes', Clock3], ['top', 'Mais curtidos', TrendingUp]] as const).map(([key, name, Icon]) =>
         <button key={key} type="button" onClick={() => setSort(key)} aria-pressed={sort === key}><Icon size={17}/>{name}</button>)}
     </div>
     <div className="aa-sort-group aa-sort-end">

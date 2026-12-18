@@ -27,8 +27,17 @@ O servidor remoto decide quais operações aceita. Alterações feitas em parale
 | --- | --- | --- |
 | Abas, aparência e módulos | `server/community-navigation.js`, `server/community-art.js` | `src/forum/Community.tsx`, `src/forum/community.css` |
 | Conteúdo de cada seção | `server/community-sections.js`, `server/forum.js` | `src/forum/Highlights.tsx`, `src/forum/CommunityViews.tsx` |
-| Perfil e nível | `server/forum-model.js`, `server/chat-model.js` | `src/forum/Members.tsx`, `src/NativePresentation.tsx` |
+| Perfil e nível | `server/profiles.js`, `server/forum-model.js`, `server/chat-model.js` | `src/forum/Profile.tsx`, `src/forum/Identity.tsx`, `src/NativePresentation.tsx` |
+| Curtida, denúncia e repost com link | `server/forum.js` | `src/forum/Posts.tsx`, `src/forum/PostActions.tsx` |
+| Participantes, convites e moedas no chat | `server/chat-tools.js` | `src/RoomTools.tsx` |
 | Catálogo, carteira e ações | `server/shop-model.js`, `server/shop.js` | `src/forum/Shop.tsx`, `src/forum/ShopItem.tsx` |
+
+## Verificação da versão 0.5.0
+
+- O feed público da comunidade Oficial PT exibiu foto, apelido, nível, horário e comunidade na primeira página. O coração usa a operação de curtida do serviço. As enquetes conservam os votos nas próprias opções.
+- A API de blogs consultada não inclui a criação de um repost nativo. A alternativa **Repostar com link** cria um blog em comunidade pública após uma prévia com crédito e link do original. A confirmação fica vinculada à sessão e à publicação por cinco minutos e só vale uma vez.
+- **Marcar para revisão** usa a central de denúncias da comunidade. O cliente exige um motivo, aceita um comentário e avisa que uma denúncia anterior em aberto pode ser atualizada. Ações de escrita foram verificadas com dados fictícios.
+- A prévia de perfil aproveita os dados já carregados. A consulta completa de outra pessoa é explícita porque o serviço pode registrar uma visita. A visão global omite o nível e a reputação específicos de uma comunidade.
 
 ## Verificação da versão 0.4.0
 

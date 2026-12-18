@@ -1,6 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nativeCallRoster, activeSpeakerIdentities } from '../src/call-roster.js';
+import { nativeCallRoster, activeSpeakerIdentities, mutedMicrophones } from '../src/call-roster.js';
+
+test('o microfone fechado apaga o destaque sem confundir ouvinte, silêncio e mudo', () => {
+  const users = [user('host', 7, 1), user('ana', 17, 1), user('bia', 9, 2), user('local', 0, 1)];
+  const muted = mutedMicrophones([{identity:'7',isMicrophoneEnabled:false}, {identity:'17',isMicrophoneEnabled:true},
+    {identity:'9',isMicrophoneEnabled:false}, {identity:'unknown'}, {identity:'7',isMicrophoneEnabled:false}]);
+  assert.deepEqual(muted,['7','9']);
+  const roster = nativeCallRoster(users, profile('host'), ['host', '17', '9', '0'], muted);
+  assert.equal(roster.hostSpeaking,false);
+  assert.equal(roster.hostMuted,true);
+  assert.equal(roster.isSpeaking(users[1]),true);
+  assert.equal(roster.isMuted(users[1]),false);
+  assert.equal(roster.isSpeaking(users[2]),false);
+  assert.equal(roster.isMuted(users[2]),false);
+  assert.equal(roster.isSpeaking(users[3]),false);
+  assert.equal(nativeCallRoster(users,undefined,[],['local']).isMuted(users[3]),true);
+});
+test('o som da projeção não acende o microfone de um apresentador', () => {
+  const participant = { identity: 'apresentador', isSpeaking:true, trackPublications:new Map([
+    ['screen', {kind:'audio',source:'screen_share_audio',isMuted:false}],
+    ['mic', {kind:'audio',source:'microphone',isMuted:true}]
+  ])};
+  assert.deepEqual(activeSpeakerIdentities([participant]), []);
+  participant.trackPublications.get('mic').isMuted=false;
+  assert.deepEqual(activeSpeakerIdentities([participant]), ['apresentador']);
+});
 
 const profile = uid => ({ uid, nickname: uid });
 const user = (uid, channelUid, joinRole, more = {}) => ({ channelUid, joinRole, userProfile: profile(uid), ...more });

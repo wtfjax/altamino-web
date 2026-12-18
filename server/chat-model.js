@@ -35,6 +35,7 @@ export function safeMessage(m, withReply = true) {
     ...fields(m, ['messageId', 'threadId', 'ndcId', 'uid', 'content', 'createdTime', 'mediaType', 'mediaValue', 'mediaList', 'type', 'chatBubbleId']),
     author: safeProfile(m.author),
     extensions: ext && {
+      ...(m.type === 120 && Number.isSafeInteger(ext.tippingCoins) && ext.tippingCoins > 0 ? { tippingCoins: ext.tippingCoins } : {}),
       duration: ext.duration, altaminoSpoiler: ext.altaminoSpoiler === true || undefined,
       sticker: ext.sticker && fields(ext.sticker, ['stickerId', 'name', 'icon', 'iconV2', 'smallIcon', 'smallIconV2', 'mediumIcon', 'mediumIconV2', 'status']),
       replyMessage: withReply ? safeMessage(ext.replyMessage, false) : undefined,
@@ -53,6 +54,9 @@ export function safeThread(chat) {
     chatBubbles: chat.chatBubbles && Object.fromEntries(Object.entries(chat.chatBubbles).map(([uid, item]) => [uid, visual(item)])),
     extensions: ext && {
       ...fields(ext, ['coHost', 'channelType', 'vvChatJoinType', 'bm', 'announcement', 'pinAnnouncement']),
+      ...(typeof ext.style?.backgroundMediaList?.[0]?.[1] === 'string' ? {
+        style: { backgroundMediaList: [[100, ext.style.backgroundMediaList[0][1]]] },
+      } : {}),
       lastMembersSummary: rows(ext.lastMembersSummary, safeProfile),
     },
   };

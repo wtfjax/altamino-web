@@ -15,7 +15,14 @@ export type Space = Community & {
   open: boolean; public: boolean; joined: boolean; joinType: number; description?: string; created?: string; link?: string;
 };
 export type Reference = Pick<Space, 'ndcId' | 'name' | 'icon' | 'joined' | 'public' | 'joinType'>;
+export type ProfileAppearance = {
+  covers?: Picture[]; background?: string; color?: string; bio?: string; since?: string; handle?: string;
+  titles?: { title: string; color?: string | number }[]; verified?: boolean;
+  following?: number; followers?: number; visits?: number;
+};
 export type Person = {
+  spaceName?: string; appearance?: ProfileAppearance;
+  uid?: string; ndcId?: number;
   nickname: string; icon?: string; frame?: { icon?: string; name?: string; preview?: string };
   level?: number; rank?: string; rep?: number; floor?: number; next?: number;
 };
@@ -70,6 +77,7 @@ export function mediaFile(file: File) {
 export const describe = (error: unknown) => error instanceof Error ? error.message : 'Não foi possível carregar os dados.';
 
 export interface ForumActions {
+  communityId?: number;
   profile: Profile | null;
   joined: Space[];
   language: Language;

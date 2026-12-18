@@ -1,8 +1,12 @@
 import { Fragment, type ReactNode, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { ArrowDown, ArrowRight, Check, ChevronDown, ChevronRight, Compass, Film, Globe2, Headphones, Info, Leaf, LoaderCircle, LogOut, Menu, MessageCircle, Mic, MicOff, Moon, Phone, Plus, Link2, Reply, Search, Settings2, ShieldCheck, Sun, Users, Video, Volume2, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, ChevronDown, ChevronRight, Compass, Globe2, Info, Leaf, LoaderCircle, LogOut, Menu, MessageCircle, Moon, Plus, Link2, Reply, Search, Settings2, ShieldCheck, Sun, Users, X } from 'lucide-react';
 import { api, ApiError, safeUrl } from './api';
 import { NewChat } from './forum/NewChat';
 import { useForum } from './forum/shared';
+import { RoomDetails, TipDialog, InviteMembers } from './RoomTools';
+import { VoiceNote } from './VoiceNote';
+import { Coins } from './BrandIcons';
+import { ProfileSheet, chatPerson } from './forum/Profile';
 import AudioPlayer from './AudioPlayer';
 import StickerPicker from './StickerPicker';
 import NativeCallHeader from './NativeCallHeader';
@@ -10,9 +14,18 @@ import { matchesCallRoom, updateCallPresence } from './call-events.js';
 import { ApkIcon, NativeAvatar as Avatar, Nickname, NativeBubble, NativeText } from './NativePresentation';
 import { androidColor, chatWallpaper, stickerPresentation } from './presentation.js';
 import { audioMessageMedia } from './audio-media.js';
-import { channelTypeFromMessage, describeSystemMessage, roomDescription } from './chat-events.js';
+import { channelTypeFromMessage, describeSystemMessage, joinableStart, roomDescription } from './chat-events.js';
 import type { CallControls } from './CallPanel';
 import type { CallMode, CallSession, ChannelUser, Chat, Community, Message, Packet, Profile, Sticker } from './types';
+
+function encodeFile(file: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1]);
+    reader.onerror = () => reject(new Error('Não foi possível ler o arquivo.'));
+    reader.readAsDataURL(file);
+  });
+}
 
 const CallPanel = lazy(() => import('./CallPanel'));
 const time = (value?: string) => value && !Number.isNaN(Date.parse(value)) ? new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -45,7 +58,7 @@ type ChatProps = {
 };
 
 export default function ChatWorkspace({ profile, communities, light, onTheme, onLogout, onCallChange, target, visible }: ChatProps) {
-  const { shop, visualRevision } = useForum();
+  const { visualRevision } = useForum();
   // The list can combine communities. Each open thread still has its own scope.
   const [listScope, setListScope] = useState<number | null>(target?.ndcId ?? null);
   const [ndcId, setNdcId] = useState(target?.ndcId ?? 0);
@@ -81,6 +94,24 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
   const [connected, setConnected] = useState(false);
   const [chatError, setChatError] = useState('');
   const [detail, setDetail] = useState(false);
+  const [wide, setWide] = useState(() => matchMedia('(min-width:1100px)').matches);
+  const [wideDetails, setWideDetails] = useState(true);
+  const [tool, showTool] = useState<'voice' | 'invite' | 'coins'>();
+  const [person, viewPerson] = useState<Profile>();
+  const detailsOpen = wide ? wideDetails : detail;
+  const closeDetails = () => wide ? setWideDetails(false) : setDetail(false);
+  const invite = () => showTool('invite');
+  const dismissTool = () => showTool(undefined);
+  useEffect(() => {
+    const viewport = matchMedia('(min-width:1100px)');
+    const update = () => { setWide(viewport.matches); setDetail(false); };
+    viewport.addEventListener('change', update);
+    return () => viewport.removeEventListener('change', update);
+  }, []);
+  useEffect(() => {
+    setDetail(false); dismissTool(); viewPerson(undefined);
+  }, [activeChat?.threadId, ndcId, visible]);
+  useEffect(() => { setRoomUsers([]); }, [activeChat?.threadId, ndcId]);
   const [communityPicker, setCommunityPicker] = useState(false);
   const [chatLink, setChatLink] = useState(() => new URLSearchParams(location.search).get('chatLink') || '');
   const [linkDialog, setLinkDialog] = useState(() => Boolean(new URLSearchParams(location.search).get('chatLink')));
@@ -94,6 +125,7 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
   const [joining, setJoining] = useState(false);
   const [call, setCall] = useState<CallSession | null>(null);
   const [roomUsers, setRoomUsers] = useState<ChannelUser[]>([]);
+  const [remoteMuted, setRemoteMuted] = useState<string[]>([]);
   const [speakingIds, setSpeakingIds] = useState<string[]>([]);
   const [roomRefresh, setRoomRefresh] = useState(0);
   const [stickerPicker, setStickerPicker] = useState(false);
@@ -143,6 +175,8 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
     listen(null);
     callRef.current = null; waitingRef.current = null;
     setCall(null); setWaitingToSpeak(false); setMediaReady(false); setMicrophoneEnabled(false);
+    setPresenterConfirm(false); setListenError(''); setRoomRefresh(n => n + 1);
+    showTool(current => current === 'invite' ? undefined : current);
   }, []);
 
   useEffect(() => { onCallChange(Boolean(call)); }, [call, onCallChange]);
@@ -213,7 +247,11 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
     events.addEventListener('status', event => {
       const data = JSON.parse((event as MessageEvent).data);
       setConnected(Boolean(data.connected));
-      if (data.callInterrupted) { callRef.current = null; setCall(null); setMediaReady(false); setMicrophoneEnabled(false); showNotice('A conexão com a sala caiu. Vou tentar reconectar como ouvinte quando o serviço voltar.'); }
+      if (data.callInterrupted) {
+        callRef.current = null; waitingRef.current = null;
+        setCall(null); setWaitingToSpeak(false); setPresenterConfirm(false); setMediaReady(false); setMicrophoneEnabled(false);
+        showNotice('A conexão com a sala caiu. Vou tentar reconectar como ouvinte quando o serviço voltar.');
+      }
       if (data.error) showNotice(data.error + ' As conversas continuam disponíveis por atualização periódica.');
     });
     events.addEventListener('packet', event => {
@@ -286,12 +324,11 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
         const state = await api<{ thread: Chat; channelType: number; participants: ChannelUser[] }>(`/chats/${encodeURIComponent(threadId)}/presence`, { method: 'POST', body: { ndcId: scopeId }, signal: controller.signal });
         if (controller.signal.aborted || activeRef.current?.threadId !== threadId || ndcRef.current !== scopeId) return;
         setRoomUsers(state.participants);
-        setActiveChat(current => current?.threadId === threadId ? { ...current, ...state.thread, extensions: { ...state.thread.extensions, channelType: state.channelType } } : current);
+        setActiveChat(current => current?.threadId === threadId ? { ...current, ...state.thread, extensions: { ...current.extensions, ...state.thread.extensions, channelType: state.channelType } } : current);
         setChats(old => old.map(chat => chat.threadId === threadId ? { ...chat, extensions: { ...chat.extensions, channelType: state.channelType } } : chat));
       } catch (error) { if (!controller.signal.aborted) showNotice(error instanceof Error ? `Não foi possível atualizar a sala: ${error.message}` : 'Não foi possível atualizar a sala.'); }
       finally { running = false; }
     }
-    setRoomUsers([]);
     void refreshPresence();
     const interval = setInterval(() => void refreshPresence(), 20000);
     return () => { controller.abort(); clearInterval(interval); };
@@ -319,6 +356,8 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
       const data = await api<CallSession>('/rtc/join', { method: 'POST', body: { ndcId, threadId: selection.threadId, mode, start: false, audience: true } });
       if (cancelled) { await api('/rtc/leave', { method: 'POST', body: {} }).catch(() => {}); return; }
       const next = { ...data, ndcId, threadId: selection.threadId, title: titleOf(selection) };
+      if (data.participants?.length) setRoomUsers(data.participants);
+      setPacket(undefined);
       callRef.current = next; setCall(next); setCallMinimized(true); setWaitingToSpeak(false);
     }).catch(error => {
       if (!cancelled) { const text = error instanceof Error ? error.message : 'Não foi possível ouvir a sala.'; setListenError(text); showNotice(text); }
@@ -430,7 +469,8 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
     if (chat.threadId !== activeChat?.threadId || scopeId !== ndcId) {
       listen(null); setListenError(''); setPresenterConfirm(false); setDetail(false); setMessages([]);
     }
-    setNdcId(scopeId); setStickerPicker(false); setInputMenu(false); setActiveChat(chat);
+    setNdcId(scopeId); setStickerPicker(false); setInputMenu(false);
+    if (chat.threadId !== activeRef.current?.threadId || scopeId !== ndcRef.current) setActiveChat(chat);
     setChats(old => old.map(c => c.threadId === chat.threadId ? { ...c, unreadCount: 0 } : c)); setMobileChats(false);
   }
 
@@ -489,13 +529,35 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
     finally { setSending(false); }
   }
 
+  async function sendNote(clip: Blob) {
+    const threadId = activeChat?.threadId;
+    if (!threadId || sending || uploading || draft.trim() || attachment) throw new Error('Confira o rascunho antes de enviar.');
+    setSending(true);
+    try {
+      const data = await encodeFile(clip);
+      if (activeRef.current?.threadId !== threadId || ndcRef.current !== ndcId) throw new Error('A conversa mudou. O áudio não foi enviado.');
+      const { message } = await api<{ message: Message }>('/chats/' + encodeURIComponent(threadId) + '/voice', {
+        method: 'POST', body: { ndcId, data, replyTo: reply?.messageId },
+      });
+      if (!message?.messageId) throw new Error('O serviço não confirmou o envio.');
+      if (activeRef.current?.threadId === threadId && ndcRef.current === ndcId) {
+        scrollToBottom.current = true;
+        setMessages(old => old.some(m => m.messageId === message.messageId) ? old : [...old, message]);
+        setReply(null);
+      }
+      setChats(old => old.map(c => c.threadId === threadId ? {
+        ...c, lastMessageSummary: { author: profile, mediaType: 110 }, latestActivityTime: message.createdTime,
+      } : c));
+    } finally { setSending(false); }
+  }
+
   async function upload(file?: File) {
     if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) { showNotice('Escolha uma imagem JPG, PNG, GIF ou WebP de até 8 MB.'); return; }
     const id = activeChat?.threadId, scopeId = ndcId;
     setUploading(true);
     try {
-      const base64 = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = reject; reader.readAsDataURL(file); });
+      const base64 = await encodeFile(file);
       const data = await api<{ url: string }>('/media', { method: 'POST', body: { data: base64, contentType: file.type } });
       if (activeRef.current?.threadId === id && ndcRef.current === scopeId) setAttachment(data.url);
     } catch (err) { showNotice(err instanceof Error ? err.message : 'Não foi possível anexar a imagem.'); }
@@ -520,7 +582,17 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
     try {
       const data = await api<CallSession>('/rtc/join', { method: 'POST', body: { ndcId, threadId: activeChat.threadId, mode: callMode, start: startRoom, audience: startRoom ? false : audience } });
       const next = { ...data, ndcId, threadId: activeChat.threadId, title: titleOf(activeChat) };
-      callRef.current = next; setCall(next); setCallMinimized(false); setCallMode(null); setDetail(false); listen(ndcId + ':' + activeChat.threadId);
+      // A confirmação pode chegar antes do aviso do canal. Não sair de uma sala recém-aberta.
+      if (startRoom) {
+        const channelType = { voice: 1, video: 4, projection: 5 }[callMode];
+        const live = (chat: Chat) => chat.threadId === activeChat.threadId ? { ...chat, extensions: { ...chat.extensions, channelType } } : chat;
+        setActiveChat(c => c && live(c)); setChats(old => old.map(live));
+      }
+      if (data.participants?.length) setRoomUsers(data.participants);
+      setPacket(undefined);
+      callRef.current = next; setCall(next); setCallMinimized(callMode === 'voice');
+      setCallMode(null); setDetail(false); listen(ndcId + ':' + activeChat.threadId);
+      setRoomRefresh(n => n + 1);
     } catch (err) { showNotice(err instanceof Error ? err.message : 'Não foi possível entrar na chamada.'); }
     finally { setJoining(false); }
   }
@@ -566,9 +638,11 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
   }
 
   function applyPresenterCall(next: CallSession, previous: CallSession) {
-    if (callRef.current?.threadId !== previous.threadId || callRef.current.ndcId !== previous.ndcId) return;
+    // Uma resposta atrasada não pode promover uma nova sessão da mesma sala.
+    if (callRef.current !== previous || !previous.audience) return false;
     const value = { ...previous, ...next, title: previous.title };
     callRef.current = value; setCall(value); setMicrophoneEnabled(false); setMediaReady(false); setWaitingToSpeak(false); waitingRef.current = null;
+    return true;
   }
 
   async function confirmSpeaker() {
@@ -578,7 +652,10 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
     const key = `${current.ndcId}:${current.threadId}`; waitingRef.current = key;
     try {
       const result = await api<{ status: 'waiting' | 'presenter'; call?: CallSession }>('/rtc/presenter', { method: 'POST', body: { ndcId: current.ndcId, threadId: current.threadId } });
-      if (result.status === 'presenter' && result.call) { applyPresenterCall(result.call, current); showNotice('Você entrou como participante. O microfone continua desligado; ative-o quando quiser.'); }
+      if (callRef.current !== current || waitingRef.current !== key) return;
+      if (result.status === 'presenter' && result.call) {
+        if (applyPresenterCall(result.call, current)) showNotice('Você entrou como participante com o microfone desligado.');
+      }
       else if (callRef.current?.audience && waitingRef.current === key) { setWaitingToSpeak(true); showNotice('Pedido enviado. Você continua ouvindo enquanto aguarda a liberação do apresentador.'); }
       setPresenterConfirm(false);
     } catch (error) { waitingRef.current = null; showNotice(error instanceof Error ? error.message : 'Não foi possível solicitar participação.'); }
@@ -593,7 +670,10 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
     approvalBusy.current = true; setPresenterBusy(true);
     try {
       const result = await api<{ status: string; call: CallSession }>('/rtc/presenter/accept', { method: 'POST', body: { ndcId: current.ndcId, threadId: current.threadId } });
-      if (waitingRef.current === key) { applyPresenterCall(result.call, current); showNotice('O apresentador liberou sua participação. Seu microfone continua desligado.'); }
+      if (waitingRef.current === key && applyPresenterCall(result.call, current)) {
+        setPresenterConfirm(false);
+        showNotice('O apresentador liberou sua participação. Seu microfone continua desligado.');
+      }
     } catch (error) { showNotice(error instanceof Error ? error.message : 'Não foi possível concluir a aprovação.'); }
     finally { approvalBusy.current = false; setPresenterBusy(false); }
   }
@@ -616,11 +696,35 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
   const filtered = [...chats].sort((a, b) => Number(!!b.isPinned) - Number(!!a.isPinned) || (Date.parse(b.latestActivityTime || '') || 0) - (Date.parse(a.latestActivityTime || '') || 0)).filter(c => titleOf(c).toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')) && (filter !== 'unread' || unread(c, profile.uid)) && (filter !== 'groups' || c.type === 1 || c.type === 2 || (c.membersCount || 0) > 2));
   const members = activeChat?.membersSummary || activeChat?.extensions?.lastMembersSummary || [];
   const liveRoom = roomDescription(activeChat?.extensions?.channelType);
+  const joinEvent = liveRoom && !call ? joinableStart(messages, activeChat?.extensions?.channelType) : -1;
+  const joinIcon = liveRoom?.mode === 'video' ? 'ic_rtc_join_video' :
+    liveRoom?.mode === 'projection' ? 'online_category_screen_room' : 'ic_rtc_join_audio';
   const liveUsers = roomUsers.filter(user => !user.isOffline && user.joinRole > 0);
   const thisCall = call?.threadId === activeChat?.threadId && call?.ndcId === ndcId ? call : null;
-  const needsApproval = !thisCall?.presenterPolicy?.organizer && (activeChat?.extensions?.vvChatJoinType || thisCall?.presenterPolicy?.joinType || 1) !== 1;
+  const room = activeChat ? { chat: activeChat, ndcId, title: titleOf(activeChat) } : undefined;
+  const key = ndcId + ':' + activeChat?.threadId;
+  const mutedIds = thisCall && !thisCall.audience && !microphoneEnabled ? [...remoteMuted, profile.uid] : remoteMuted;
+  const presence = [...liveUsers];
+  if (thisCall && mediaReady) {
+    const ownIndex = presence.findIndex(u => u.userProfile?.uid === profile.uid ||
+      (thisCall.channelUid != null && thisCall.channelUid !== 0 && u.channelUid === thisCall.channelUid));
+    const self = presence[ownIndex];
+    const mine = { ...self, channelUid: self?.channelUid ?? thisCall.channelUid ?? 0, joinRole: thisCall.audience ? 2 : 1,
+      userProfile: self?.userProfile || members.find(m => m.uid === profile.uid) || profile };
+    if (ownIndex === -1) presence.push(mine);
+    else presence[ownIndex] = mine;
+  }
+  const needsApproval = thisCall?.presenterPolicy?.requiresApproval ?? ((activeChat?.extensions?.vvChatJoinType || 1) !== 1);
 
-  return <div className={`workspace ${mobileChats ? 'mobile-list' : 'mobile-thread'} ${detail ? 'details-open' : ''}`} style={{ '--community-color': androidColor(community?.themePack?.themeColor) || '#00ce7d' } as CSSProperties}>
+  const micAction = thisCall?.audience
+    ? waitingToSpeak ? 'Cancelar pedido para falar' : needsApproval ? 'Pedir para falar' : 'Participar da chamada'
+    : microphoneEnabled ? 'Desligar microfone' : 'Ligar microfone';
+  const closeChat = () => {
+    if (sending || uploading) { showNotice('Aguarde o envio para fechar a conversa.'); return; }
+    if (callRef.current && !callRef.current.audience) { showNotice('Desligue a chamada para fechar a conversa.'); return; }
+    listen(null); setActiveChat(null); setMobileChats(true);
+  };
+  return <div className={`workspace ${mobileChats ? 'mobile-list' : 'mobile-thread'} ${detailsOpen && room ? 'details-open' : ''}`} style={{ '--community-color': androidColor(community?.themePack?.themeColor) || '#00ce7d' } as CSSProperties}>
     <aside className="server-rail" aria-label="Comunidades"><button className={`rail-home ${listScope === null ? 'active' : ''}`} title="Todas as conversas" aria-label="Todas as conversas" onClick={() => selectCommunity(null)}><Brand compact /></button><div className="rail-divider" />
       {communities.slice(0, 8).map(c => <button key={c.ndcId} className={`community-icon ${listScope === c.ndcId ? 'active' : ''}`} title={c.name} aria-label={`Comunidade ${c.name}`} onClick={() => selectCommunity(c.ndcId)}><Avatar name={c.name} url={c.icon} /></button>)}
       <button className="rail-more" title="Todas as comunidades" aria-label="Todas as comunidades" onClick={() => setCommunityPicker(true)}><Compass size={22} /></button><div className="rail-spacer" /><button className="rail-settings" title="Preferências" aria-label="Preferências" onClick={() => setSettings(true)}><Settings2 size={21} /></button><button className="profile-rail" title="Minha conta" aria-label="Minha conta" onClick={() => setSettings(true)}><Avatar name={profile.nickname} url={profile.icon} profile={profile} /><span className={!connected ? 'offline-dot' : 'live-dot'} /></button>
@@ -639,17 +743,46 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
       </button>)}</div>
       <div className="sidebar-bottom"><span className={connected ? 'live-dot' : 'offline-dot'} /><span>{connected ? 'Conectado em tempo real' : 'Atualização periódica ativa'}</span></div>
     </aside>
-    <main className="chat-main native-chat" data-native-chat style={customWallpaper ? { backgroundImage: 'linear-gradient(#00000035,#00000035),url("' + customWallpaper + '")' } : undefined}>
-      {activeChat ? <><header className="chat-header"><button className="icon-button native-back" aria-label="Voltar às conversas" onClick={() => { setMobileChats(true); if (!callRef.current || callRef.current.audience) setActiveChat(null); }}><ApkIcon name="ic_back" /></button>{liveRoom && <span className="native-live-badge">AO VIVO</span>}<div className="chat-header-title"><h2>{titleOf(activeChat)} <span className="native-member-count">({activeChat.membersCount || members.length})</span></h2></div><button className="icon-button native-chat-settings" title="Sobre a conversa" aria-label="Sobre a conversa" onClick={() => setDetail(!detail)}><ApkIcon name="ic_chat_setting" /></button>{liveRoom && <button className="icon-button native-close-chat" aria-label="Fechar conversa" onClick={() => { if (callRef.current && !callRef.current.audience) { showNotice('Saia da apresentação antes de fechar a conversa.'); return; } setActiveChat(null); setMobileChats(true); }}><ApkIcon name="ic_actionbar_close" /></button>}</header>
+    <div className={'aa-room-stage' + (room ? ' has-room' : '')}>
+    <main className="chat-main native-chat" data-native-chat
+      style={customWallpaper ? { backgroundImage: 'linear-gradient(#00000026,#00000026),url("' + customWallpaper + '")' } : undefined}>
+      {activeChat ? <><header className="chat-header">
+        <button className="icon-button native-back" aria-label="Voltar às conversas" onClick={closeChat}><ApkIcon name="ic_back"/></button>
+        {liveRoom && <span className="native-live-badge">AO VIVO</span>}
+        <div className="chat-header-title"><h2>{titleOf(activeChat)} <span className="native-member-count">({activeChat.membersCount || members.length})</span></h2></div>
+        <button className="icon-button native-chat-settings" title="Sobre a conversa" aria-label="Sobre a conversa"
+          aria-expanded={detailsOpen} onClick={() => wide ? setWideDetails(!wideDetails) : setDetail(!detail)}><ApkIcon name="ic_chat_setting"/></button>
+      </header>
         {activeChat.extensions?.pinAnnouncement && activeChat.extensions.announcement && <div className="native-announcement"><ApkIcon name="ic_chat_announcement" /><span>{activeChat.extensions.announcement}</span></div>}
-        {liveRoom?.mode === 'voice' && thisCall ? <NativeCallHeader users={roomUsers} organizer={activeChat.author || members.find(member => member.uid === activeChat.uid)} speakingIds={speakingIds} connected={Boolean(thisCall && mediaReady)} error={listenError} onControls={() => setCallMinimized(false)} onAudio={() => callControls.current?.startAudio()} onReconnect={() => callControls.current?.reconnect()} /> : liveRoom && <div className="active-call-banner" data-active-call><span className="active-call-icon">{liveRoom.mode === 'projection' ? <Film size={20} /> : liveRoom.mode === 'video' ? <Video size={20} /> : <Headphones size={19} />}</span><div className="active-call-description"><strong>{liveRoom.label}</strong><span>{listenError || (thisCall ? mediaReady ? waitingToSpeak ? 'Conectado como ouvinte · aguardando aprovação para falar' : thisCall.audience ? remoteAudioAvailable ? 'Faixa de áudio disponível · microfone desligado' : 'Conectado como ouvinte · aguardando áudio dos participantes' : microphoneEnabled ? 'Você está participando · microfone ligado' : 'Você está participando · microfone desligado' : 'Conectando ao áudio da sala…' : listening ? 'Conectando como ouvinte…' : 'Escolha Ouvir sala para entrar sem microfone')}</span></div><div className="active-call-avatars">{liveUsers.slice(0, 3).map(user => <Avatar key={user.userProfile?.uid || user.channelUid} name={user.userProfile?.nickname || 'Participante'} url={user.userProfile?.icon} />)}</div>{thisCall ? <>{listenError && /WebRTC|credencial|conexão|conectar/i.test(listenError) && <button className="button secondary small" onClick={() => callControls.current?.reconnect()}>Reconectar</button>}<button className="icon-button" aria-label="Liberar som da chamada" title="Liberar som da chamada" onClick={() => callControls.current?.startAudio()}><Volume2 size={18} /></button><button className="button secondary small" onClick={() => setCallMinimized(!callMinimized)}>{callMinimized ? 'Ver sala' : 'Minimizar'}</button></> : <button className="button primary small" disabled={listening} onClick={openSpeakerConfirmation}>Ouvir sala <Headphones size={14} /></button>}</div>}
+        {thisCall?.mode === 'voice' ? <NativeCallHeader users={presence} organizer={activeChat.author || members.find(m => m.uid === activeChat.uid)}
+          speakingIds={speakingIds} mutedIds={mutedIds} connected={mediaReady} error={listenError}
+          onControls={() => setCallMinimized(!callMinimized)} onAudio={() => callControls.current?.startAudio()}
+          onReconnect={() => callControls.current?.reconnect()} onProfile={viewPerson} onInvite={invite}/>
+          : liveRoom && <div className="active-call-banner" data-active-call>
+            <span className="active-call-icon"><ApkIcon name={liveRoom.mode === 'projection' ? 'online_category_screen_room' :
+              liveRoom.mode === 'video' ? 'ic_rtc_channel_type_video' : 'ic_rtc_channel_type_voice'}/></span>
+            <div className="active-call-description"><strong>{liveRoom.label}</strong>
+              <span>{listenError || (thisCall ? !mediaReady ? 'Conectando…' : thisCall.audience ? remoteAudioAvailable ? 'Ouvindo' : 'Aguardando áudio' :
+                microphoneEnabled ? 'Microfone ligado' : 'Microfone desligado' : listening ? 'Conectando…' : 'Entre como ouvinte, com o microfone desligado.')}</span></div>
+            <div className="active-call-avatars">{liveUsers.slice(0, 3).map(user => <Avatar key={user.userProfile?.uid || user.channelUid}
+              name={user.userProfile?.nickname || 'Participante'} profile={user.userProfile}/>)}</div>
+            {thisCall && <button className="button secondary small" onClick={() => setCallMinimized(!callMinimized)}>{callMinimized ? 'Ver sala' : 'Minimizar'}</button>}
+          </div>}
         <div className="conversation-layout"><div className="conversation-column"><div className="message-list" ref={messageList} onScroll={() => { const el = messageList.current; if (el) scrollToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; }}>
           {hasMore && <button className="load-older" disabled={loadingMessages} onClick={() => void olderMessages()}>{loadingMessages ? <LoaderCircle size={15} className="spin" /> : <ArrowDown size={14} />} Mensagens anteriores</button>}
           {loadingMessages && !messages.length ? <div className="message-loading"><LoaderCircle className="spin" size={24} />Carregando mensagens…</div> : !messages.length ? <div className="empty-thread"><Leaf size={28} /><p>Uma conversa começa com um oi.</p></div> : messages.map((message, index) => {
             const previousTime = messages[index - 1]?.createdTime;
             const timeBreak = !previousTime || Math.abs(Date.parse(message.createdTime) - Date.parse(previousTime)) > 300000;
             const system = describeSystemMessage(message);
-            if (system) return <article key={message.messageId} className={`chat-system-event ${system.kind}`}><span className="system-event-icon">{system.kind === 'call-start' || system.kind === 'call-end' ? <Phone size={13} /> : system.kind === 'join' || system.kind === 'leave' ? <Users size={13} /> : <Info size={12} />}</span><span>{system.text}</span><time>{time(message.createdTime)}</time>{system.kind === 'call-start' && liveRoom && !call && <button onClick={() => chooseCall(liveRoom.mode)}>Entrar <ArrowRight size={12} /></button>}</article>;
+            if (system) return <article key={message.messageId} className={`chat-system-event ${system.kind}`}>
+              <span className="system-event-icon">{system.kind === 'tip' ? <Coins size={21}/> :
+                system.kind === 'call-start' || system.kind === 'call-end' ? <ApkIcon name="ic_rtc_join_audio"/> :
+                system.kind === 'join' || system.kind === 'leave' ? <Users size={13} /> : <Info size={12} />}</span>
+              <span>{system.text}</span><time>{time(message.createdTime)}</time>
+              {index === joinEvent && <button type="button" disabled={listening || joining}
+                onClick={openSpeakerConfirmation} title="Entrar como ouvinte">
+                <ApkIcon name={joinIcon}/>Entrar</button>}
+            </article>;
             const own = message.author?.uid === profile.uid;
             const previous = messages[index - 1];
             const grouped = previous && !describeSystemMessage(previous) && previous.author?.uid === message.author?.uid && Math.abs(Date.parse(message.createdTime) - Date.parse(previous.createdTime)) < 180000;
@@ -658,8 +791,11 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
             const sticker = stickerPresentation(message);
             const bubble = activeChat.chatBubbles?.[message.author?.uid || ''];
             return <Fragment key={message.messageId}>{timeBreak && <div className="native-time"><time dateTime={message.createdTime}>{new Date(message.createdTime).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time></div>}<article className={`message ${own ? 'own' : ''} ${grouped ? 'grouped' : ''}`}>
-              <div className="message-avatar">{!grouped && <Avatar name={message.author?.nickname || 'Pessoa'} url={message.author?.icon} profile={message.author} />}</div>
-              <div className="message-body">{!grouped && <div className="message-author"><Nickname profile={message.author} /></div>}
+              <div className="message-avatar">{!grouped && <button disabled={!message.author?.uid}
+                aria-label={'Ver perfil de ' + (message.author?.nickname || 'participante')} onClick={() => viewPerson(message.author)}>
+                <Avatar name={message.author?.nickname || 'Pessoa'} profile={message.author}/></button>}</div>
+              <div className="message-body">{!grouped && <button className="message-author" disabled={!message.author?.uid}
+                onClick={() => viewPerson(message.author)}><Nickname profile={message.author} showLevel={ndcId > 0}/></button>}
                 <NativeBubble resource={bubble} transparent={Boolean(sticker)} own={own}><Spoiler hidden={message.extensions?.altaminoSpoiler}>{message.extensions?.replyMessage && <blockquote>{message.extensions.replyMessage.author?.nickname}: {message.extensions.replyMessage.extensions?.altaminoSpoiler ? 'Spoiler' : message.extensions.replyMessage.content}</blockquote>}
                   {message.content && <NativeText text={message.content} />}{sticker ? sticker.src ? <img className="message-sticker" src={sticker.src} alt={sticker.name || 'Figurinha'} loading="lazy" referrerPolicy="no-referrer" /> : sticker.emoji ? <span className="message-sticker-emoji">{sticker.emoji}</span> : <span className="sticker-unavailable">Figurinha indisponível</span> : voice ? <AudioPlayer src={voice.src} durationHint={voice.duration} fallbackSrc={`/api/chats/${encodeURIComponent(activeChat.threadId)}/messages/${encodeURIComponent(message.messageId)}/audio?ndcId=${ndcId}`} /> : media && ([100, undefined].includes(message.mediaType) ? <a href={media} target="_blank" rel="noreferrer"><img className="message-image" src={media} alt="Imagem enviada na conversa" loading="lazy" referrerPolicy="no-referrer" /></a> : <a href={media} target="_blank" rel="noreferrer">Abrir mídia</a>)}
                   {!message.content && !media && !voice && !sticker && <p className="subtle">{message.type === 100 ? 'Mensagem removida' : 'Mensagem de sistema ou conteúdo não suportado nesta versão.'}</p>}{own && <span className="message-delivery" title={'Confirmada pelo serviço'}><Check size={12} /></span>}
@@ -668,18 +804,50 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
             </article></Fragment>;
           })}<div ref={bottom} />
         </div>
-        {inputMenu && <div className="native-input-options" role="menu" aria-label="Opções do chat"><button type="button" role="menuitem" onClick={() => { fileInput.current?.click(); setInputMenu(false); }}><ApkIcon name="ic_chat_background_user_upload" />Imagem</button><button type="button" role="menuitem" onClick={() => { chooseCall('voice'); setInputMenu(false); }}><ApkIcon name="ic_chat_input_voice" />Voz</button><button type="button" role="menuitem" onClick={() => { chooseCall('video'); setInputMenu(false); }}><ApkIcon name="ic_chat_go_live" />Vídeo</button><button type="button" role="menuitem" onClick={() => { chooseCall('projection'); setInputMenu(false); }}><ApkIcon name="online_category_screen_room" />Projeção</button></div>}
+        {inputMenu && <div className="native-input-options" role="menu" aria-label="Opções do chat"><button type="button" role="menuitem" onClick={() => { fileInput.current?.click(); setInputMenu(false); }}><ApkIcon name="ic_chat_background_user_upload" />Imagem</button><button type="button" role="menuitem" onClick={() => { chooseCall('voice'); setInputMenu(false); }}><ApkIcon name="ic_rtc_channel_type_voice" />Chamada</button><button type="button" role="menuitem" onClick={() => { chooseCall('video'); setInputMenu(false); }}><ApkIcon name="ic_rtc_channel_type_video" />Vídeo</button><button type="button" role="menuitem" onClick={() => { chooseCall('projection'); setInputMenu(false); }}><ApkIcon name="online_category_screen_room" />Projeção</button></div>}
+        {inputMenu && (thisCall || liveRoom) && <div className="native-input-options aa-extra-options">
+          <button type="button" onClick={() => { setInputMenu(false); showTool('coins'); }}><ApkIcon name="ic_chat_input_tip"/>Amino Coins</button>
+          {!thisCall && <button type="button" disabled={!!draft.trim() || !!attachment} onClick={() => { setInputMenu(false); showTool('voice'); }}><ApkIcon name="ic_chat_input_voice"/>Mensagem de voz</button>}
+          {thisCall && <button type="button" onClick={() => { setInputMenu(false); setCallMinimized(false); }}><ApkIcon name="ic_chat_input_menu_button"/>Controles</button>}
+        </div>}
         {stickerPicker && <StickerPicker key={`${ndcId}:${activeChat.threadId}`} ndcId={ndcId} onClose={() => setStickerPicker(false)} onSend={sendSticker} onEmoji={emoji => { setDraft(old => (old + emoji).slice(0, 10000)); composer.current?.focus(); }} />}
         <form className="composer-area" onSubmit={event => void send(event)}>
           {reply && <div className="reply-preview"><Reply size={16} /><div><b>Respondendo a {reply.author?.nickname || 'Participante'}</b><p>{reply.extensions?.altaminoSpoiler ? 'Spoiler' : reply.content || 'Mídia'}</p></div><button type="button" className="icon-button" aria-label="Cancelar resposta" onClick={() => setReply(null)}><X size={16} /></button></div>}
           {attachment && <div className="attachment-preview"><img src={safeUrl(attachment)} alt="Imagem para enviar" /><span>Imagem anexada</span><button type="button" className="icon-button" aria-label="Remover anexo" onClick={() => setAttachment(null)}><X size={16} /></button></div>}
-          <div className="composer"><button type="button" className="icon-button" aria-label="Opções do chat" title="Opções do chat" aria-expanded={inputMenu} disabled={sending || uploading} onClick={() => { setInputMenu(!inputMenu); setStickerPicker(false); }}>{uploading ? <LoaderCircle size={20} className="spin" /> : <ApkIcon name="ic_chat_input_menu_button" />}</button><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden onChange={e => void upload(e.target.files?.[0])} />
-            <button type="button" className="icon-button emoji-button" title="Figurinhas e emojis" aria-label="Figurinhas e emojis" aria-expanded={stickerPicker} onClick={() => { setStickerPicker(!stickerPicker); setInputMenu(false); }}><ApkIcon name={stickerPicker ? 'ic_chat_input_keyboard' : 'ic_chat_input_sticker_button'} /></button><textarea ref={composer} rows={1} aria-label="Escrever mensagem" placeholder="Envie uma mensagem..." maxLength={10000} value={draft} disabled={sending} onChange={e => setDraft(e.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
-            <button type="button" className={`composer-call-button ${liveRoom && (!thisCall || thisCall.audience) ? 'native-join-call' : ''} ${thisCall ? thisCall.audience ? 'is-listening' : microphoneEnabled ? 'is-speaking' : 'is-muted' : ''}`} title={thisCall ? thisCall.audience ? waitingToSpeak ? 'Cancelar pedido para falar' : 'Participar da call' : microphoneEnabled ? 'Desligar microfone da call' : 'Ligar microfone da call' : 'Entrar na call'} aria-label={thisCall ? thisCall.audience ? waitingToSpeak ? 'Cancelar pedido para falar' : 'Participar da call' : microphoneEnabled ? 'Desligar microfone da call' : 'Ligar microfone da call' : 'Entrar na call'} disabled={listening || presenterBusy || Boolean(thisCall && !thisCall.audience && !mediaReady)} onClick={openSpeakerConfirmation}>{listening || presenterBusy || (thisCall?.audience && waitingToSpeak) ? <LoaderCircle size={19} className="spin" /> : thisCall && !thisCall.audience ? microphoneEnabled ? <ApkIcon name="ic_chat_input_voice" /> : <ApkIcon name="ic_chat_input_voice" className="mic-disabled" /> : <ApkIcon name={liveRoom ? "ic_rtc_join_audio" : "ic_chat_go_live"} />}{liveRoom && (!thisCall || thisCall.audience) && <span>{waitingToSpeak ? "Aguardando" : "Entrar"}</span>}</button><button className="send-button" disabled={sending || uploading || (!draft.trim() && !attachment)} aria-label="Enviar mensagem">{sending ? <LoaderCircle size={19} className="spin" /> : <ApkIcon name="ic_chat_bottom_send" />}</button>
-          </div><div className="composer-hint"><span><kbd>Enter</kbd> para enviar <span>·</span> <kbd>Shift + Enter</kbd> para uma nova linha</span><span>{draft.length > 9500 ? `${draft.length}/10000` : <><Leaf size={11} /> Conecte com gentileza.</>}</span></div>
-        </form></div>
-        {call && <Suspense fallback={<div className="call-panel is-minimized"><LoaderCircle className="spin" /></div>}><CallPanel call={call} packet={packet} onEnd={endCall} onNotice={showNotice} minimized={callMinimized} onMinimize={() => setCallMinimized(true)} onRequestPresenter={openSpeakerConfirmation} controlsRef={callControls} onMicrophoneState={setMicrophoneEnabled} onConnectionState={setMediaReady} onMediaError={setListenError} onReconnect={reconnectCallMedia} onReload={reloadInterface} presence={roomUsers} ownUid={profile.uid} onRemoteAudioState={setRemoteAudioAvailable} onSpeakingChanged={setSpeakingIds} /></Suspense>}
-        </div>
+          <div className="composer"><button type="button" className="icon-button" aria-label="Opções do chat" title="Opções do chat" aria-expanded={inputMenu} disabled={sending || uploading} onClick={() => { setInputMenu(!inputMenu); setStickerPicker(false); }}>{uploading ? <LoaderCircle size={20} className="spin" /> : <ApkIcon name="ic_chat_input_plus_no_circle" />}</button><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden onChange={e => void upload(e.target.files?.[0])} />
+            <button type="button" className="icon-button emoji-button" title="Figurinhas e emojis" aria-label="Figurinhas e emojis" aria-expanded={stickerPicker} onClick={() => { setStickerPicker(!stickerPicker); setInputMenu(false); }}><ApkIcon name={stickerPicker ? 'ic_chat_input_keyboard' : 'ic_chat_input_sticker_button'} /></button><textarea ref={composer} rows={1} aria-label="Escrever mensagem" placeholder="Mensagem…" maxLength={10000} value={draft} disabled={sending} onChange={e => setDraft(e.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
+            {draft.trim() || attachment ? <button type="submit" className="send-button" disabled={sending || uploading}
+              aria-label="Enviar mensagem">{sending ? <LoaderCircle size={19} className="spin"/> : <ApkIcon name="ic_chat_bottom_send"/>}</button> :
+              !thisCall && !liveRoom && <button type="button" className="icon-button aa-chat-voice" title="Mensagem de voz"
+                aria-label="Mensagem de voz" disabled={sending || uploading} onClick={() => { setInputMenu(false); setStickerPicker(false); showTool('voice'); }}>
+                <ApkIcon name="ic_chat_input_voice"/></button>}
+            {!thisCall && !liveRoom && !draft.trim() && !attachment && <button type="button" className="aa-chat-tip"
+              title="Enviar Amino Coins" aria-label="Enviar Amino Coins" disabled={sending || uploading}
+              onClick={() => { setInputMenu(false); setStickerPicker(false); showTool('coins'); }}><ApkIcon name="ic_chat_input_tip"/></button>}
+            {thisCall ? <>
+              <button type="button" className={'aa-call-mic' + (thisCall.audience ? ' is-audience' : microphoneEnabled ? '' : ' is-muted')}
+                title={micAction} aria-label={micAction} disabled={!mediaReady || presenterBusy || listening}
+                onClick={openSpeakerConfirmation}>
+                {presenterBusy || waitingToSpeak ? <LoaderCircle size={20} className="spin"/> : <ApkIcon name={thisCall.audience ?
+                  'ic_rtc_request_join_audio' : microphoneEnabled ? 'ic_rtc_bottom_mute' : 'ic_rtc_bottom_mute_checked'}/>}
+              </button>
+              <button type="button" className="aa-hangup" title="Desligar chamada" aria-label="Desligar chamada"
+                onClick={() => callControls.current?.leave()}><ApkIcon name="ic_chat_input_end_button"/></button>
+            </> : liveRoom && <button type="button" className="aa-join-call" title="Entrar como ouvinte" aria-label="Entrar na chamada como ouvinte"
+              disabled={listening || joining} onClick={openSpeakerConfirmation}>
+              {listening ? <LoaderCircle size={19} className="spin"/> : <ApkIcon name={joinIcon}/>}
+              <span>Entrar</span></button>}
+          </div>
+          {draft.length > 9500 && <div className="aa-length">{draft.length}/10000</div>}
+        </form></div></div>
+        {thisCall && <Suspense fallback={<div className="call-panel is-minimized"><LoaderCircle className="spin" /></div>}>
+          <CallPanel call={thisCall} packet={packet} onEnd={endCall} onNotice={showNotice} minimized={callMinimized}
+          onMinimize={() => setCallMinimized(true)} onRequestPresenter={openSpeakerConfirmation} controlsRef={callControls}
+          mic={microphoneEnabled} connected={mediaReady} onMicrophoneState={setMicrophoneEnabled} onConnectionState={setMediaReady}
+          onMediaError={setListenError} onReconnect={reconnectCallMedia} onReload={reloadInterface}
+          presence={presence} ownUid={profile.uid} onRemoteAudioState={setRemoteAudioAvailable}
+          onSpeakingChanged={setSpeakingIds} onMutedChanged={setRemoteMuted} speakingIds={speakingIds} mutedIds={mutedIds}
+          onInvite={invite} waiting={waitingToSpeak}/></Suspense>}
       </> : <div className="welcome-space">
         <button className="icon-button mobile-back" aria-label="Ver conversas" onClick={() => setMobileChats(true)}><Menu /></button>
         <div className="aa-chat-symbol"><MessageCircle size={37} /></div>
@@ -688,19 +856,22 @@ export default function ChatWorkspace({ profile, communities, light, onTheme, on
         <button className="aa-link" onClick={() => { setLinkError(''); setLinkDialog(true); }}><Link2 size={17}/>Abrir chat por link</button>
       </div>}
     </main>
-    {detail && activeChat && <aside className="detail-sidebar"><div className="detail-top"><span>Sobre a conversa</span><button className="icon-button" aria-label="Fechar detalhes" onClick={() => setDetail(false)}><X size={19} /></button></div><div className="detail-profile"><Avatar name={titleOf(activeChat)} url={activeChat.icon} /><h2>{titleOf(activeChat)}</h2><span className="pill"><Users size={12} />{activeChat.membersCount || '—'} pessoas</span></div>
-      <button className="button secondary aa-room-bubble" onClick={() => shop({
-        space: communities.find(c => c.ndcId === ndcId) || { ndcId, name: ndcId ? 'Comunidade atual' : 'AltAmino' },
-        chat: { threadId: activeChat.threadId, title: titleOf(activeChat) }, page: 'bubbles', collection: true,
-      })}><MessageCircle size={18}/>Balão desta conversa</button>
-      <div className="detail-section"><h3>UM POUCO SOBRE ESTE LUGAR</h3><p>{activeChat.content || 'A conversa não tem uma descrição disponível.'}</p></div><div className="detail-section"><h3>PESSOAS NESTA CONVERSA</h3>{members.length ? members.slice(0, 8).map(member => <div className="member-row" key={member.uid}><Avatar name={member.nickname} url={member.icon} profile={member} /><Nickname profile={member} /></div>) : <p className="subtle">A lista de participantes não foi fornecida pelo serviço.</p>}</div><div className="room-promo"><span><Film size={20} /></span><h3>Aperte o play.<br />Compartilhe o momento.</h3><p>Assista junto na sala de projeção.</p><button className="button secondary small" onClick={() => chooseCall('projection')}>Abrir sala <ArrowRight size={14} /></button></div><div className="detail-footer"><ShieldCheck size={15} />Respeite as regras da comunidade.</div></aside>}
+    {room && detailsOpen && visible && <RoomDetails key={key} room={room} community={community} icon={iconOf(room.chat)}
+      close={closeDetails} wide={wide} inCall={!!thisCall && mediaReady} invite={invite} projection={() => chooseCall('projection')}/>}
+    </div>
+    {visible && room && <>
+      {tool === 'coins' && <TipDialog key={key} room={room} close={dismissTool}/>}
+      {tool === 'voice' && <VoiceNote key={key} title={room.title} send={sendNote} close={dismissTool} reply={reply?.author?.nickname}/>}
+      {tool === 'invite' && thisCall && <InviteMembers key={key} room={room} participants={presence.flatMap(u => u.userProfile?.uid || [])} close={dismissTool}/>}
+      {person && <ProfileSheet key={person.uid} person={chatPerson(person, ndcId, community?.name)} close={() => viewPerson(undefined)}/>}
+    </>}
     {notice && <div className="toast" role="status"><Info size={18} />{notice}<button className="icon-button" aria-label="Fechar aviso" onClick={() => setNotice('')}><X size={16} /></button></div>}
     {newDialog && visible && <NewChat scope={listScope ?? 0} communities={communities} close={() => showNew(false)}
       opened={startDirect} byLink={() => { showNew(false); setLinkError(''); setLinkDialog(true); }}/>}
     {linkDialog && <div className="modal-scrim" onClick={() => { if (!linkBusy) setLinkDialog(false); }}><section className="modal chat-link-modal" role="dialog" aria-modal="true" aria-label="Abrir chat por link" onClick={event => event.stopPropagation()}><div className="modal-heading"><h2>Abrir chat por link</h2><button className="icon-button" aria-label="Fechar entrada por link" disabled={linkBusy} onClick={() => setLinkDialog(false)}><X /></button></div><p className="subtle">Se você ainda não participa, sua conta entrará no chat. Chats fechados continuam exigindo convite ou permissão.</p><form onSubmit={event => void enterChatByLink(event)}><label htmlFor="chat-link">Link do AltAmino</label><input id="chat-link" type="url" required maxLength={300} placeholder="https://altamino.top/p/..." value={chatLink} disabled={linkBusy} onChange={event => setChatLink(event.target.value)} />{linkError && <div className="inline-error" role="alert">{linkError}</div>}<button className="button primary" disabled={linkBusy || !chatLink.trim()}>{linkBusy ? <LoaderCircle size={18} className="spin" /> : 'Entrar e abrir chat'}</button></form></section></div>}
     {communityPicker && <div className="modal-scrim" onClick={() => setCommunityPicker(false)}><section className="modal" role="dialog" aria-modal="true" aria-label="Escolher comunidade" onClick={e => e.stopPropagation()}><div className="modal-heading"><h2>Escolher comunidade</h2><button className="icon-button" aria-label="Fechar comunidades" onClick={() => setCommunityPicker(false)}><X /></button></div><p className="subtle">Escolha onde você quer conversar.</p><button className="community-pick" onClick={() => selectCommunity(null)}><MessageCircle size={22}/><div><b>Todas as conversas</b><small>Globais e de comunidades</small></div><ChevronRight size={18}/></button><button className="community-pick" onClick={() => selectCommunity(0)}><span className="welcome-icon"><Globe2 size={20} /></span><div><b>Chats globais</b><small>Conversas globais da sua conta</small></div><ChevronRight size={18} /></button>{communities.map(c => <button className="community-pick" key={c.ndcId} onClick={() => selectCommunity(c.ndcId)}><Avatar name={c.name} url={c.icon} /><div><b>{c.name}</b><small>{c.membersCount?.toLocaleString('pt-BR') || '0'} membros</small></div><ChevronRight size={18} /></button>)}{!communities.length && <p className="subtle">Nenhuma comunidade carregada. Confira seu vínculo no aplicativo.</p>}</section></div>}
     {settings && <div className="modal-scrim" onClick={() => setSettings(false)}><section className="modal settings-modal" role="dialog" aria-modal="true" aria-label="Preferências" onClick={e => e.stopPropagation()}><div className="modal-heading"><h2>Preferências</h2><button className="icon-button" aria-label="Fechar preferências" onClick={() => setSettings(false)}><X /></button></div><div className="settings-profile"><Avatar name={profile.nickname} url={profile.icon} profile={profile} /><div><b>{profile.nickname}</b><p className="subtle">{'Conectado ao AltAmino'}</p></div></div><button className="settings-row" onClick={() => onTheme()}>{light ? <Sun size={20} /> : <Moon size={20} />}<div><b>Aparência</b><small>{light ? 'Tema claro' : 'Tema escuro'} · clique para alternar</small></div><ChevronRight size={18} /></button><div className="compatibility-card"><ShieldCheck size={21} /><h3>Sobre esta versão</h3><p>Este cliente independente usa sua conta do AltAmino. A senha não fica salva no servidor local.</p><p>Ao abrir uma conversa, escolha se quer ouvir a sala. As chamadas usam Agora ou LiveKit e a compatibilidade com Android ainda está em teste.</p></div><button className="button logout-button" onClick={() => onLogout()}><LogOut size={17} />{'Sair da conta'}</button></section></div>}
-    {presenterConfirm && <div className="modal-scrim" onClick={() => { if (!presenterBusy) setPresenterConfirm(false); }}><section className="modal call-modal" role="dialog" aria-modal="true" aria-label="Confirmar participação na chamada" onClick={event => event.stopPropagation()}><div className="modal-heading"><span className="welcome-icon"><Mic size={23} /></span><button className="icon-button" aria-label="Cancelar confirmação" disabled={presenterBusy} onClick={() => setPresenterConfirm(false)}><X /></button></div><h2>Participar desta chamada?</h2><p className="subtle">{activeChat && titleOf(activeChat)}</p><div className="call-permission-note"><ShieldCheck size={20} /><div><b>{needsApproval ? 'Esta sala exige aprovação' : 'Esta sala permite entrada direta'}</b><p>{needsApproval ? 'Ao confirmar, seu pedido será enviado ao apresentador. Você continua ouvindo enquanto aguarda a liberação.' : 'Ao confirmar, você poderá participar da chamada. Depois, use o botão de microfone para escolher quando falar.'}</p></div></div><p className="microphone-privacy"><MicOff size={17} />Seu microfone e sua câmera permanecem desligados até você ativá-los.</p><button className="button primary" disabled={presenterBusy} onClick={() => void confirmSpeaker()}>{presenterBusy ? <LoaderCircle size={18} className="spin" /> : <>{needsApproval ? 'Solicitar participação' : 'Confirmar participação'}<ArrowRight size={17} /></>}</button></section></div>}
-    {callMode && <div className="modal-scrim" onClick={() => { if (!joining) setCallMode(null); }}><section className="modal call-modal" role="dialog" aria-modal="true" aria-label="Entrar em chamada" onClick={e => e.stopPropagation()}><div className="modal-heading"><span className="welcome-icon">{callMode === 'voice' ? <Phone /> : callMode === 'video' ? <Video /> : <Film />}</span><button className="icon-button" aria-label="Cancelar chamada" disabled={joining} onClick={() => setCallMode(null)}><X /></button></div><h2>{callMode === 'projection' ? 'Uma sessão juntos?' : 'A conversa pode ir além.'}</h2><p className="subtle">{activeChat && titleOf(activeChat)} · {callMode === 'voice' ? 'Chamada de voz' : callMode === 'video' ? 'Chamada de vídeo' : 'Sala de projeção'}</p><label className="checkbox-row"><input type="checkbox" checked={startRoom} onChange={e => setStartRoom(e.target.checked)} disabled={joining} /><span><b>Iniciar uma nova sala</b><small>Exige permissão do chat. Não muda as regras de entrada da sala.</small></span></label>{!startRoom && <label className="checkbox-row"><input type="checkbox" checked={audience} onChange={e => setAudience(e.target.checked)} disabled={joining} /><span><b>Entrar como ouvinte</b><small>Sem ativar microfone ou câmera.</small></span></label>}<p className="microphone-privacy"><MicOff size={17} />A câmera e o microfone só são ativados quando você clicar nos controles e permitir o acesso.</p><button className="button primary" disabled={joining || listening} onClick={() => void beginCall()}>{joining ? <LoaderCircle size={18} className="spin" /> : <>{startRoom ? 'Iniciar sala' : 'Entrar na sala'}<ArrowRight size={17} /></>}</button></section></div>}
+    {presenterConfirm && <div className="modal-scrim" onClick={() => { if (!presenterBusy) setPresenterConfirm(false); }}><section className="modal call-modal" role="dialog" aria-modal="true" aria-label="Confirmar participação na chamada" onClick={event => event.stopPropagation()}><div className="modal-heading"><span className="welcome-icon"><ApkIcon name="ic_rtc_request_join_audio"/></span><button className="icon-button" aria-label="Cancelar confirmação" disabled={presenterBusy} onClick={() => setPresenterConfirm(false)}><X /></button></div><h2>Participar desta chamada?</h2><p className="subtle">{activeChat && titleOf(activeChat)}</p><div className="call-permission-note"><ShieldCheck size={20} /><div><b>{needsApproval ? 'Esta sala exige aprovação' : 'Esta sala permite entrada direta'}</b><p>{needsApproval ? 'Ao confirmar, seu pedido será enviado ao apresentador. Você continua ouvindo enquanto aguarda a liberação.' : 'Ao confirmar, você poderá participar da chamada. Depois, use o botão de microfone para escolher quando falar.'}</p></div></div><p className="microphone-privacy"><ApkIcon name="ic_voice_muted"/>Seu microfone e sua câmera permanecem desligados até você ativá-los.</p><button className="button primary" disabled={presenterBusy} onClick={() => void confirmSpeaker()}>{presenterBusy ? <LoaderCircle size={18} className="spin" /> : <>{needsApproval ? 'Solicitar participação' : 'Confirmar participação'}<ArrowRight size={17} /></>}</button></section></div>}
+    {callMode && <div className="modal-scrim" onClick={() => { if (!joining) setCallMode(null); }}><section className="modal call-modal" role="dialog" aria-modal="true" aria-label="Entrar em chamada" onClick={e => e.stopPropagation()}><div className="modal-heading"><span className="welcome-icon"><ApkIcon name={callMode === 'voice' ? 'ic_rtc_channel_type_voice' : callMode === 'video' ? 'ic_rtc_channel_type_video' : 'online_category_screen_room'}/></span><button className="icon-button" aria-label="Cancelar chamada" disabled={joining} onClick={() => setCallMode(null)}><X /></button></div><h2>{startRoom ? 'Iniciar uma sala?' : 'Entrar na sala?'}</h2><p className="subtle">{activeChat && titleOf(activeChat)} · {callMode === 'voice' ? 'Chamada de voz' : callMode === 'video' ? 'Chamada de vídeo' : 'Sala de projeção'}</p><label className="checkbox-row"><input type="checkbox" checked={startRoom} onChange={e => setStartRoom(e.target.checked)} disabled={joining} /><span><b>Iniciar uma nova sala</b><small>Exige permissão do chat. Não muda as regras de entrada da sala.</small></span></label>{!startRoom && <label className="checkbox-row"><input type="checkbox" checked={audience} onChange={e => setAudience(e.target.checked)} disabled={joining} /><span><b>Entrar como ouvinte</b><small>Sem ativar microfone ou câmera.</small></span></label>}<p className="microphone-privacy"><ApkIcon name="ic_voice_muted"/>A câmera e o microfone só são ativados quando você clicar nos controles e permitir o acesso.</p><button className="button primary" disabled={joining || listening} onClick={() => void beginCall()}>{joining ? <LoaderCircle size={18} className="spin" /> : <>{startRoom ? 'Iniciar sala' : 'Entrar na sala'}<ArrowRight size={17} /></>}</button></section></div>}
   </div>;
 }

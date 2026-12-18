@@ -49,15 +49,8 @@
 .aa-chat .workspace .active-call-banner .active-call-description>span { color:var(--muted); }
 .aa-chat .workspace .active-call-banner .button.primary { color:white; background:var(--brand); }
 .aa-chat .workspace .live-dot { background:#21d988; }
-.aa-chat .workspace .detail-sidebar { border-left:1px solid var(--line); background:var(--panel); }
-.aa-chat .workspace .detail-sidebar .detail-top,.aa-chat .workspace .detail-sidebar .detail-profile { color:var(--text); background:var(--panel); }
-.aa-chat .workspace .detail-sidebar p { color:var(--copy); }
 .aa-chat .workspace .modal { color:var(--text); background:var(--panel); }
 .aa-chat .workspace .community-icon.active::before { background:var(--brand); }
-@media (min-width:1000px) {
-  .aa-chat .native-chat :is(.message-list,.composer-wrap) { padding-inline:clamp(25px, calc((100vw - 1240px) / 3), 182px); }
-  .aa-chat .native-chat .message-body { max-width:min(630px,calc(100% - 92px)); }
-}
 @media (max-width:900px) and (min-width:761px) {
   .aa-chat .workspace .chat-sidebar { width:265px; }
 }
@@ -110,4 +103,3 @@ button.aa-chat-contact:hover { background:var(--hover); }
   .aa-chat .native-chat .message .message-reply:hover,.aa-chat .native-chat .message .message-reply:focus { opacity:1; }
   .aa-chat .native-chat .message-body { max-width:calc(100% - 76px); }
 }
-.aa-chat .detail-sidebar .aa-room-bubble { margin:0 18px 12px; align-self:stretch; justify-content:center; flex-shrink:0; }

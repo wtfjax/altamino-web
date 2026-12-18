@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
 import { request as httpRequest } from 'node:http';
 import { createApp } from '../server/app.js';
+import project from '../package.json' with { type: 'json' };
 
 class MockClient extends EventEmitter {
   profile = { uid: 'test-user', nickname: 'Teste', icon: '', sid: 'never-expose' };
@@ -46,6 +47,7 @@ test('rotas privadas exigem sessão; serviço não expõe credenciais em status'
   assert.equal((await f.request('/api/rtc/playlist')).status, 401);
   const r = await f.request('/api/status');
   assert.equal(r.status, 200); assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.equal((await r.json()).version, project.version);
   assert.equal(r.headers.get('access-control-allow-origin'), null);
   assert.ok(r.headers.get('content-security-policy').includes("object-src 'none'"));
 });

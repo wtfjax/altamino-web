@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, Check, CircleUserRound, Coins, MessagesSquare, ShieldCheck, Sparkles } from 'lucide-react';
+import { Coins } from '../BrandIcons';
+import { ArrowLeft, Check, CircleUserRound, MessagesSquare, ShieldCheck, Sparkles } from 'lucide-react';
 import { api } from '../api';
 import { NativeAvatar, NativeBubble } from '../NativePresentation';
 import { describe, type Person, type ShopTarget } from './model';

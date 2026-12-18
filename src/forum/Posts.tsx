@@ -1,102 +1,15 @@
-import { Fragment, useEffect, useState, useRef, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { ArrowBigDown, ArrowBigUp, ChevronLeft, ChevronRight, Bookmark, BookmarkCheck, MessageCircle, Share, MoreHorizontal,
-  EyeOff, ImageOff, Maximize2, Check, Send, X, Copy, BookOpen } from 'lucide-react';
-import { api, safeUrl } from '../api';
-import { formatLine } from '../presentation.js';
-import { Ago, Avatar, Dialog, Failure, JoinButton, Loading, More, Spinner, useDismiss, useForum, usePages, useRemote } from './shared';
+import { useEffect, useState, useRef, type FormEvent } from 'react';
+import { MessageCircle, Check, Send, X } from 'lucide-react';
+import { PostMenu } from './PostActions';
+import { api } from '../api';
+import { Gallery, RichText, shortText } from './Content';
+export { Gallery, RichText, shortText } from './Content';
+import { Ago, Avatar, Dialog, Failure, JoinButton, Loading, More, Spinner, useForum, usePages, useRemote } from './shared';
 import { Badge, MemberButton, Portrait } from './Members';
-import { count, describe, navigate, pageKey, postHash, spaceHash, type Comment, type Detail, type Picture, type Post } from './model';
+import { count, describe, navigate, pageKey, postHash, spaceHash, type Comment, type Detail, type Post } from './model';
 
 const blockTag = /\[([bcius]+)\]/gi;
-const imageTag = /\[IMG=([^\]\n]{1,64})\]/gi;
-export function shortText(value: string) {
-  return value.normalize('NFKC').replace(imageTag, ' ').replace(blockTag, '')
-    .replace(/\[([^\]\n|]+)\|https?:\/\/[^\]\n]+\]/gi, '$1')
-    .replace(/https?:\/\/[^\s]{50,}/g, 'Link')
-    .replace(/[\u3164\u115F\u1160\u2800\u200B-\u200D\uFEFF]/g, ' ')
-    .split('\n').map(x => x.trim()).filter(line => /[\p{L}\p{N}]{2,}|\p{Extended_Pictographic}/u.test(line))
-    .join(' ').replace(/\s+/g, ' ').trim().slice(0, 420);
-}
 const labelOf = (post: Post) => post.title.normalize('NFKC').replace(blockTag, '').replace(/[\u3164\u115F\u1160\u2800\u200B\uFEFF]/g, ' ').trim();
-
-function links(text: string) {
-  const out: ReactNode[] = [];
-  let start = 0;
-  const re = /\[([^\]\n|]{1,120})\|(https?:\/\/[^\s\]]+)\]|https?:\/\/[^\s\]]+/gi;
-  for (const match of text.matchAll(re)) {
-    const url = safeUrl(match[2] || match[0]);
-    if (!url) continue;
-    out.push(text.slice(start, match.index), <a href={url} key={match.index} target="_blank" rel="noopener noreferrer nofollow ugc">{match[1] || match[0]}</a>);
-    start = match.index + match[0].length;
-  }
-  out.push(text.slice(start));
-  return out;
-}
-
-export function RichText({ text, images = [] }: { text: string; images?: Picture[] }) {
-  const byKey = new Map(images.filter(p => p.key).map(p => [p.key, p]));
-  const inline = new Set<Picture>();
-  const cleanText = text.replace(/\r/g, '').replace(/\n{4,}/g, '\n\n\n');
-  const body = cleanText.split('\n').map((line, i) => {
-    const styled = formatLine(line.trimStart());
-    const parts = styled.text.split(imageTag);
-    return <div key={i} style={styled.style as CSSProperties} dir="auto">
-      {parts.map((value, j) => {
-        if (j % 2 === 0) return <Fragment key={j}>{links(value)}</Fragment>;
-        const pic = byKey.get(value);
-        if (!pic) return null;
-        inline.add(pic);
-        return <Gallery key={j} images={[pic]} inline/>;
-      })}
-      {!line && <br/>}
-    </div>;
-  });
-  const rest = images.filter(i => !inline.has(i));
-  return <div className="aa-rich">{body}{rest.length > 0 && <Gallery images={rest}/>}</div>;
-}
-
-export function Gallery({ images, inline = false, priority = false }: { images: Picture[]; inline?: boolean; priority?: boolean }) {
-  const [index, select] = useState(0);
-  const [zoom, show] = useState(false);
-  const [broken, fail] = useState<string[]>([]);
-  const start = useRef<number | null>(null);
-  const current = images[index] || images[0];
-  const cycle = (n: number) => select(i => (i + n + images.length) % images.length);
-  if (!current) return null;
-  const controls = images.length > 1 && <>
-    <span className="aa-gallery-count" aria-live="polite">{index + 1}/{images.length}</span>
-    <button type="button" className="aa-gallery-btn prev" aria-label="Imagem anterior" onClick={() => cycle(-1)}><ChevronLeft size={21}/></button>
-    <button type="button" className="aa-gallery-btn next" aria-label="Próxima imagem" onClick={() => cycle(1)}><ChevronRight size={21}/></button>
-    {images.length <= 12 && <span className="aa-dots">{images.map((p, i) => <i key={p.url} className={i === index ? 'current' : ''}/>)}</span>}
-  </>;
-  const keys = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); cycle(e.key === 'ArrowRight' ? 1 : -1); }
-  };
-  const touch = {
-    onTouchStart: (e: React.TouchEvent) => { start.current = e.touches[0].clientX; },
-    onTouchEnd: (e: React.TouchEvent) => {
-      if (start.current == null || images.length < 2) return;
-      const dx = e.changedTouches[0].clientX - start.current;
-      if (Math.abs(dx) > 50) cycle(dx < 0 ? 1 : -1);
-      start.current = null;
-    },
-  };
-  const bad = broken.includes(current.url);
-  return <div className={'aa-gallery' + (inline ? ' aa-inline-img' : '')} onKeyDown={keys} {...touch}>
-    {bad ? <span className="aa-image-fail"><ImageOff/>Imagem indisponível</span> :
-      <button type="button" className="aa-image" onClick={() => show(true)} aria-label="Ampliar imagem">
-        {!inline && <img src={current.url} alt="" aria-hidden className="aa-image-fill" loading={priority ? 'eager' : 'lazy'} referrerPolicy="no-referrer"/>}
-        <img className="aa-image-main" src={current.url} alt={'Imagem ' + (index + 1) + ' da publicação'} decoding="async"
-          referrerPolicy="no-referrer" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'}
-          onError={() => fail(old => [...old, current.url])}/>
-        <Maximize2 className="aa-maximize" size={19}/>
-      </button>}
-    {controls}
-    {zoom && <Dialog label="Visualizar imagem" className="aa-lightbox" close={() => show(false)}>
-      <div className="aa-zoomed"><img src={current.url} alt={'Imagem ampliada ' + (index + 1)} referrerPolicy="no-referrer"/>{controls}</div>
-    </Dialog>}
-  </div>;
-}
 
 function Poll({ post }: { post: Post }) {
   const { login, profile, isMember, join, updated } = useForum();
@@ -120,7 +33,7 @@ function Poll({ post }: { post: Post }) {
   return <section className="aa-poll" aria-label="Enquete">
     {options.map(o => {
       const percentage = total ? Math.round(o.votes / total * 100) : 0;
-      return <button key={o.id} disabled={busy || finished} onClick={() => void choose(o.id)} aria-pressed={o.selected} title={count(o.votes) + ' votos'}>
+      return <button key={o.id} disabled={busy || finished} onClick={() => void choose(o.id)} aria-pressed={o.selected} title={count(o.votes) + (o.votes === 1 ? ' voto' : ' votos')}>
         <span className="aa-fill" style={{ width: percentage + '%' }}/>{o.icon && <Avatar src={o.icon} name={o.title} size={26}/>}
         <span dir="auto">{o.title}</span>{o.selected && <Check size={16}/>}<b>{percentage}%</b>
       </button>;
@@ -130,42 +43,26 @@ function Poll({ post }: { post: Post }) {
   </section>;
 }
 
-function PostMenu({ post, hide }: { post: Post; hide?: () => void }) {
-  const [open, show] = useState(false);
-  const ref = useDismiss(open, () => show(false));
-  const { share, save, saved } = useForum();
-  const bookmarked = saved.includes(pageKey(post));
-  return <div ref={ref} className="aa-pop">
-    <button className="aa-icon aa-more-button" aria-label="Mais opções do post" onClick={() => show(!open)} aria-expanded={open}><MoreHorizontal size={19}/></button>
-    {open && <div className="aa-pop-list" onClick={() => show(false)}>
-      <button onClick={() => save(post)}><Bookmark size={18}/>{bookmarked ? 'Remover dos salvos' : 'Salvar post'}</button>
-      <button onClick={() => share(post)}><Copy size={18}/>Copiar link</button>
-      <a href={spaceHash(post.community.ndcId)}><BookOpen size={18}/>Ver comunidade</a>
-      {hide && <button onClick={hide}><EyeOff size={18}/>Ocultar do feed</button>}
-    </div>}
-  </div>;
-}
-
 export function PostCard({ value, full = false, hide, priority = false, onComment }: {
   value: Post; full?: boolean; hide?: () => void; priority?: boolean; onComment?: () => void;
 }) {
-  const { login, profile, saved, save, join, isMember, compact, postState, updated, share } = useForum();
+  const { login, profile, communityId, join, isMember, compact, postState, updated, share } = useForum();
   const post = postState(value);
   const [busy, setBusy] = useState(false);
   const [message, report] = useState('');
   const key = pageKey(post);
-  const bookmarked = saved.includes(key);
+  const byAuthor = full || communityId === post.community.ndcId;
   const c = post.community;
   const title = labelOf(post);
   const preview = shortText(post.content);
   const small = compact && !full;
   const badge = ({ 2: 'Wiki', 3: 'Pergunta', 4: 'Enquete', 6: 'Quiz' } as Record<number, string>)[post.type];
   const heading = title || (preview && !full ? preview.slice(0, 120) : badge || (post.images.length ? 'Imagem' : 'Publicação'));
-  async function vote(direction: number) {
+  async function like() {
     if (!profile) return login();
     if (!isMember(c)) return join(c);
     if (busy) return;
-    const target = post.vote === direction ? 0 : direction;
+    const target = post.vote > 0 ? 0 : 1;
     setBusy(true); report('');
     try {
       const result = await api<{ vote: number }>('/posts/' + key + '/vote', { method: 'POST', body: { vote: target } });
@@ -175,15 +72,23 @@ export function PostCard({ value, full = false, hide, priority = false, onCommen
   }
   return <article className={'aa-post' + (small ? ' aa-compact' : '') + (full ? ' aa-full' : '')} data-post={key}>
     <header className="aa-byline">
-      <a className="aa-space-link" href={spaceHash(c.ndcId)} title={c.name}><Avatar name={c.name} src={c.icon} size={small ? 26 : 32}/><b dir="auto">{c.name}</b></a>
-      <span className="aa-dot">•</span><Ago date={post.date}/>
-      {!full && <MemberButton person={post.author} className="aa-author"><bdi>por {post.author.nickname}</bdi><Badge person={post.author}/></MemberButton>}
+      {byAuthor ? <>
+        <MemberButton person={post.author} className="aa-avatar-link"><Portrait person={post.author} size={small ? 31 : 39}/></MemberButton>
+        <div className="aa-first-author">
+          <div><MemberButton person={post.author} className="aa-author-name"><bdi>{post.author.nickname}</bdi><Badge person={post.author}/></MemberButton>
+            <Ago date={post.date}/></div>
+          <a href={spaceHash(c.ndcId)} title={c.name}>em <bdi>{c.name}</bdi></a>
+        </div>
+      </> : <>
+        <a className="aa-space-link" href={spaceHash(c.ndcId)} title={c.name}><Avatar name={c.name} src={c.icon} size={small ? 26 : 32}/><b dir="auto">{c.name}</b></a>
+        <span className="aa-dot">•</span><Ago date={post.date}/>
+        <MemberButton person={post.author} className="aa-author"><bdi>por {post.author.nickname}</bdi><Badge person={post.author}/></MemberButton>
+      </>}
       <div className="aa-push"/>
       {!small && <JoinButton space={c}/>}
-      <PostMenu post={post} hide={hide}/>
     </header>
-    {(full || !small) && <MemberButton person={post.author} className={full ? 'aa-post-person' : 'aa-small-person'}>
-      <Portrait person={post.author} size={full ? 30 : 21}/><bdi>{post.author.nickname}</bdi><Badge person={post.author}/>
+    {!byAuthor && !small && <MemberButton person={post.author} className="aa-small-person">
+      <Portrait person={post.author} size={21}/><bdi>{post.author.nickname}</bdi><Badge person={post.author}/>
     </MemberButton>}
     {small && post.images.length > 0 && <a className="aa-thumbnail" href={postHash(post)}><img referrerPolicy="no-referrer" loading="lazy" src={post.images[0].url} alt="Abrir publicação"/></a>}
     <h2 dir="auto" className="aa-post-title">
@@ -197,16 +102,16 @@ export function PostCard({ value, full = false, hide, priority = false, onCommen
     </>}
     {post.poll && !small && <Poll post={post}/>}
     <footer className="aa-actions">
-      <div className={'aa-vote ' + (post.vote > 0 ? 'up' : post.vote < 0 ? 'down' : '')}>
-        <button className="up" title="Votar a favor" aria-label="Votar a favor" aria-pressed={post.vote > 0} disabled={busy} onClick={() => void vote(1)}><ArrowBigUp fill={post.vote > 0 ? 'currentColor' : 'none'} size={21}/></button>
-        <strong>{count(post.votes)}</strong>
-        <button className="down" title="Votar contra" aria-label="Votar contra" aria-pressed={post.vote < 0} disabled={busy} onClick={() => void vote(-1)}><ArrowBigDown fill={post.vote < 0 ? 'currentColor' : 'none'} size={21}/></button>
-      </div>
-      <button className="aa-pill" title="Comentários" aria-label={post.comments + (post.comments === 1 ? ' comentário' : ' comentários')} onClick={() => onComment ? onComment() : navigate(postHash(post) + '?comentarios=1')}><MessageCircle size={18}/>{count(post.comments)}</button>
-      <button className="aa-pill" aria-label="Compartilhar" title="Compartilhar" onClick={() => share(post)}><Share size={17}/><span className="aa-action-label">Compartilhar</span></button>
-      <button className="aa-pill aa-bookmark" aria-label={bookmarked ? 'Remover dos salvos' : 'Salvar post'} title={bookmarked ? 'Remover dos salvos' : 'Salvar post'} aria-pressed={bookmarked} onClick={() => save(post)}>
-        {bookmarked ? <BookmarkCheck size={18}/> : <Bookmark size={18}/>}<span className="aa-action-label">{bookmarked ? 'Salvo' : 'Salvar'}</span>
+      <button className="aa-pill aa-heart" title={post.vote > 0 ? 'Descurtir' : 'Curtir'}
+        aria-label={post.vote > 0 ? 'Descurtir' : 'Curtir'} aria-pressed={post.vote > 0} disabled={busy} onClick={() => void like()}>
+        <img className="aa-post-symbol" alt="" src={post.vote > 0 ? '/apk/ic_vote_heart.png' : '/apk/ic_vote_none.png'}/>
+        <strong>{count(Math.max(0, post.votes))}</strong>
       </button>
+      <button className="aa-pill" title="Comentários" aria-label={post.comments + (post.comments === 1 ? ' comentário' : ' comentários')} onClick={() => onComment ? onComment() : navigate(postHash(post) + '?comentarios=1')}>
+        <img className="aa-post-symbol" alt="" src="/apk/ic_comment.png"/>{count(post.comments)}</button>
+      <button className="aa-pill" aria-label="Compartilhar" title="Compartilhar" onClick={() => share(post)}>
+        <img className="aa-post-symbol" alt="" src="/apk/ic_share_grey.png"/><span className="aa-action-label">Compartilhar</span></button>
+      <PostMenu post={post} hide={hide}/>
     </footer>
     {message && <Failure message={message}/>}
   </article>;

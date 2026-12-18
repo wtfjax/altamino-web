@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowUpRight, Bookmark, Check, ChevronDown, ChevronRight, CircleHelp, CircleUserRound, Compass, Ellipsis,
   Gamepad2, Globe2, Home, Info, Layers3, LogOut, Menu, MessageCircle, Moon, Music2, Palette, PawPrint, Plus,
-  Search, ShieldCheck, Sparkles, Store, Sun, Swords, TrendingUp, UsersRound, Wallet, X } from 'lucide-react';
+  Search, ShieldCheck, Sparkles, Sun, Swords, TrendingUp, UsersRound, Wallet, X } from 'lucide-react';
 import { languages, type Language, navigate, searchHash, spaceHash } from './model';
 import { Avatar, Mark, useDismiss, useForum } from './shared';
+
+import { Store } from '../BrandIcons';
 
 export type InfoPage = 'about' | 'privacy' | 'profile';
 const topics = [

@@ -62,11 +62,19 @@ test('bolha usa nove fatias e escala 320 dpi do APK, espelhando apenas mensagens
   assert.equal(bubbleGeometry({},109,94),undefined);
 });
 
-test('102 recursos visuais locais correspondem aos hashes dos arquivos originais do APK', async () => {
-  const { readFile } = await import('node:fs/promises');
+test('os recursos visuais locais correspondem ao inventário e aos hashes do APK', async () => {
+  const { readFile, readdir } = await import('node:fs/promises');
   const { createHash } = await import('node:crypto');
   const manifest = JSON.parse(await readFile(new URL('../docs/apk-assets.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.length, 102);
+  const names = manifest.map(item => item.file);
+  assert.equal(new Set(names).size, 124);
+  assert.deepEqual(names.sort(), (await readdir(new URL('../public/apk/', import.meta.url))).sort());
+  for (const icon of ['drawer_store.gif', 'amino_coin_big.png', 'amino_coin_small.png', 'ic_chat_input_tip.png',
+    'ic_chat_input_voice.png', 'ic_vote_heart.png', 'ic_rtc_join_audio.png', 'ic_rtc_bottom_mute_checked.png',
+    'ic_voice_muted.png', 'ic_rtc_invite.png', 'ic_chat_input_end_button.png']) assert.ok(names.includes(icon), icon);
+  const store = await readFile(new URL('../public/apk/drawer_store.gif', import.meta.url));
+  assert.equal(store.toString('ascii', 0, 6), 'GIF89a');
+  assert.ok(store.toString('latin1').split('\x21\xf9\x04').length > 2, 'A loja deve manter a animação');
   for (const item of manifest) {
     const bytes = await readFile(new URL('../public/apk/' + item.file, import.meta.url));
     assert.equal(createHash('sha256').update(bytes).digest('hex'), item.sha256, item.file);

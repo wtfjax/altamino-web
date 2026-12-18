@@ -1,3 +1,4 @@
+import { registerChatTips } from './chat-tools.js';
 import { randomUUID } from 'node:crypto';
 import { scope, identifier } from './protocol.js';
 import { ServiceError } from './upstream.js';
@@ -78,6 +79,7 @@ export function registerShop(app, { reader, session, info, read, pageOffset, row
     finally { changing.delete(key); }
   }
 
+  registerChatTips(app, { session, balance, exclusive, invalidate });
   app.get('/api/spaces/:ndcId/me', session, async (req, res) => {
     const client = req.session.client;
     const space = await info(client, req.params.ndcId);

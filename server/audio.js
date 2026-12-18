@@ -72,21 +72,38 @@ export function byteRange(value, length) {
   return { start, end, partial: true };
 }
 
-export function transcodeAudio(bytes, signal) {
+const badClip = () => new ServiceError('Use uma gravação de voz válida de até 2 MB.', 400);
+
+export async function voiceUpload(base64) {
+  if (typeof base64 !== 'string' || base64.length < 32 || base64.length > 2_796_204 ||
+      !/^[\w+/]+={0,2}$/.test(base64)) throw badClip();
+  const bytes = Buffer.from(base64, 'base64');
+  if (bytes.length > 2 * 1024 * 1024 || base64 !== bytes.toString('base64')) throw badClip();
+  const format = bytes.readUInt32BE(0) === 0x1a45dfa3 ? 'matroska' : bytes.toString('ascii', 0, 4) === 'OggS' ? 'ogg'
+    : bytes.toString('ascii', 4, 8) === 'ftyp' ? 'mov' : null;
+  if (!format) throw badClip();
+  const data = await transcodeAudio(bytes, AbortSignal.timeout(12_000), format);
+  if (data.length < 8 || data[0] !== 255 || (data[1] & 0xf6) !== 0xf0) throw badClip();
+  return data.toString('base64');
+}
+
+export function transcodeAudio(bytes, signal, recordingFormat = null) {
   return new Promise((resolve, reject) => {
     if (!ffmpeg) { reject(new ServiceError('Conversor de áudio indisponível neste PC.', 503)); return; }
     const child = spawn(ffmpeg, [
       '-hide_banner', '-loglevel', 'error', '-nostdin', '-max_alloc', '16777216',
-      '-protocol_whitelist', 'pipe', '-i', 'pipe:0', '-map', '0:a:0',
+      '-protocol_whitelist', 'pipe', ...(recordingFormat ? ['-f', recordingFormat] : []), '-i', 'pipe:0', '-map', '0:a:0',
       '-vn', '-sn', '-dn', '-map_metadata', '-1', '-ac', '1', '-ar', '24000',
-      '-c:a', 'pcm_s16le', '-threads', '1', '-f', 'wav', 'pipe:1',
+      '-threads', '1', ...(recordingFormat
+        ? ['-t', '60', '-c:a', 'aac', '-b:a', '48k', '-f', 'adts']
+        : ['-c:a', 'pcm_s16le', '-f', 'wav']), 'pipe:1',
     ], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], signal });
     let size = 0, failed = false;
     const output = [];
     const finishError = () => { if (!failed) { failed = true; reject(new ServiceError('Não foi possível converter este áudio. O arquivo pode estar indisponível ou danificado.', 422)); } };
     child.stdout.on('data', chunk => {
       size += chunk.length;
-      if (size > MAX_OUTPUT) { finishError(); child.kill(); return; }
+      if (size > (recordingFormat ? 1024 * 1024 : MAX_OUTPUT)) { finishError(); child.kill(); return; }
       output.push(chunk);
     });
     child.stderr.on('data', () => {}); // Não registrar tags, nomes nem conteúdo de arquivos privados.
@@ -95,7 +112,7 @@ export function transcodeAudio(bytes, signal) {
     child.once('close', code => {
       if (failed) return;
       if (code !== 0) { finishError(); return; }
-      try { resolve(fixWavLengths(Buffer.concat(output))); } catch (error) { reject(error); }
+      try { resolve(recordingFormat ? Buffer.concat(output) : fixWavLengths(Buffer.concat(output))); } catch (error) { reject(error); }
     });
     try { child.stdin.end(fastStartMp4(bytes)); }
     catch (error) { failed = true; child.kill(); reject(error); }

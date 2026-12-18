@@ -1,3 +1,6 @@
+.aa-apk-icon { display:inline-flex; align-items:center; flex:none; vertical-align:middle; object-fit:contain; }
+.aa-store-icon img { object-fit:contain; max-width:none; }
+.aa-store-icon { margin-inline:-4px; }
 :root, :root[data-theme=dark] {
   font-family: Roboto, "Segoe UI", Arial, sans-serif;
   --bg: #101119;

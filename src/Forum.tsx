@@ -268,7 +268,7 @@ export default function Forum() {
     else { refresh(n => n + 1); alert('Você está participando de ' + space.name + '.'); }
   }
   const actions: ForumActions = {
-    profile, joined, pending, language, compact, saved, login, join, chat, save,
+    communityId: route.community, profile, joined, pending, language, compact, saved, login, join, chat, save,
     shop: (target = {}) => {
       const space = target.space ?? joined.find(c => c.ndcId === route.community) ?? (route.community ?
         { ndcId: route.community, name: 'Comunidade atual' } : undefined);

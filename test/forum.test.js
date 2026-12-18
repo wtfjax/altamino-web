@@ -120,15 +120,54 @@ test('Entrada em comunidade exige ação correspondente e distingue solicitaçã
   await get('/feed?ndcId=14', 403);
 });
 
-test('Edição de voto usa os valores do AltAmino, confirma enquetes e invalida os dados antigos', async t => {
+test('Repost vincula a prévia ao original e à sessão, sem aceitar troca de autor, link ou dupla publicação', async t => {
+  const { post, login, user } = await setup(t);
+  await post(path + '/repost/preview', {}, 401);
+  await login();
+  const preview = await post(path + '/repost/preview', {});
+  assert.equal(preview.url, 'https://altamino.top/p/Test0123');
+  assert.ok(preview.credit.includes('Membro fictício'));
+  assert.equal(user.calls.filter(c => c.path.endsWith('/blog')).length, 0);
+  const body = { confirmation: preview.confirmation, note: 'Para ler', credit: 'Falso', url: 'https://fake.invalid' };
+  await post('/posts/12/post-12-1/repost', body, 409);
+  await post(path + '/repost', { ...body, note: 'x'.repeat(2001) }, 400);
+  const { post: share } = await post(path + '/repost', body);
+  assert.equal(share.title, preview.title);
+  assert.equal(share.content, 'Para ler\n\n' + preview.credit);
+  assert.equal(share.author.uid, user.profile.uid);
+  await post(path + '/repost', body, 409);
+  await post('/posts/13/post-13-0/repost/preview', {}, 403);
+  assert.equal(user.calls.filter(c => c.path.endsWith('/blog')).length, 1);
+});
+
+test('Revisão valida os motivos, o autor e o tipo real do post antes de enviar à moderação', async t => {
+  const { post, login, user } = await setup(t);
+  await post(path + '/review', {}, 401);
+  await login();
+  for (const reason of [-1, 9, '0', null]) await post(path + '/review', { reason }, 400);
+  await post(path + '/review', { reason: 2, message: 'x'.repeat(2001) }, 400);
+  await post('/posts/13/post-13-0/review', { reason: 1 }, 403);
+  assert.ok(!user.calls.some(c => c.path.endsWith('/flag')));
+  await post(path + '/review', { reason: 0, message: ' Teste ', objectId: 'troca', objectType: 0 });
+  assert.deepEqual(user.calls.at(-1), { path: '/x12/s/flag', method: 'POST',
+    body: { message: 'Teste', objectId: 'post-12-0', objectType: 1, flagType: 0 } });
+  user.getPost(12, 'wiki-test').type = 2;
+  await post('/posts/12/wiki-test/review', { reason: 200 });
+  assert.equal(user.calls.at(-1).body.objectType, 2);
+  const own = await post('/posts/12', { title: 'Meu post' });
+  await post('/posts/12/' + own.post.id + '/review', { reason: 2 }, 400);
+});
+
+test('Curtida usa os valores do AltAmino, confirma enquetes e invalida os dados antigos', async t => {
   const { get, post, login, user } = await setup(t);
   await login();
   await post(path + '/vote', { vote: 4 }, 400);
-  for (const vote of [1, -1, 0]) {
+  await post(path + '/vote', { vote: -1 }, 400);
+  for (const vote of [1, 0]) {
     const data = await post(path + '/vote', { vote });
     assert.equal(data.vote, vote);
     const last = user.calls.at(-1);
-    if (vote) assert.equal(last.body.value, vote === 1 ? 4 : -1);
+    if (vote) assert.equal(last.body.value, 4);
     else assert.equal(last.method, 'DELETE');
     assert.equal((await get(path)).post.vote, vote);
   }

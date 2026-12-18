@@ -1,18 +1,19 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { AgoraRoom, type PlayableTrack, type RtcParticipant } from './AgoraRoom';
-import { Mic, MicOff, Video, VideoOff, PhoneOff, Volume2, Film, Play, Plus, X, LoaderCircle, Upload, AlertCircle, ListVideo, ChevronDown } from 'lucide-react';
+import { Film, Play, Plus, X, LoaderCircle, Upload, AlertCircle, ListVideo, ChevronDown } from 'lucide-react';
 import { api, safeUrl } from './api';
 import type { CallSession, Packet, Playlist, PlayItem, ChannelUser } from './types';
 import { mediaFailure, roomConnectionFailure } from './media-errors.js';
-import { activeSpeakerIdentities } from './call-roster.js';
+import { ApkIcon, NativeAvatar } from './NativePresentation';
+import { activeSpeakerIdentities, mutedMicrophones } from './call-roster.js';
 import { connectWithIceFallback } from './rtc-connect.js';
 import { callTermination, matchesCallRoom } from './call-events.js';
 import { startRtcLifecycle, rtcDisconnectIssue } from './rtc-lifecycle.js';
 import { observeRtc } from './rtc-diagnostics.js';
 import { installRtcHandshake } from './rtc-handshake.js';
 
-type Tile = { id: string; name: string; track?: PlayableTrack; local: boolean };
+type Tile = { id: string; identity: string; name: string; track?: PlayableTrack; local: boolean };
 
 function Media({ track, local, audio = false, onPlaybackBlocked }: { track: PlayableTrack; local: boolean; audio?: boolean; onPlaybackBlocked?: () => void }) {
   const ref = useRef<HTMLVideoElement & HTMLAudioElement>(null);
@@ -27,12 +28,16 @@ function Media({ track, local, audio = false, onPlaybackBlocked }: { track: Play
   return audio ? <audio ref={ref} autoPlay data-call-audio /> : <video ref={ref} autoPlay playsInline muted={local} />;
 }
 
-export interface CallControls { toggleMicrophone: () => void; startAudio: () => void; reconnect: () => void }
+export interface CallControls { toggleMicrophone: () => void; startAudio: () => void; reconnect: () => void; leave: () => void }
 
-export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPresenter, minimized = false, onMinimize, controlsRef, onMicrophoneState, onConnectionState, onMediaError, onReconnect, onReload, onRemoteAudioState, onSpeakingChanged, presence = [], ownUid }: {
+export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPresenter, minimized = false, onMinimize,
+  controlsRef, mic, connected, onMicrophoneState: setMic, onConnectionState: setConnected, onMediaError, onReconnect,
+  onReload, onRemoteAudioState, onSpeakingChanged, onMutedChanged, speakingIds, mutedIds, onInvite, waiting, presence = [], ownUid }: {
   call: CallSession; packet?: Packet; onEnd: () => void; onNotice: (text: string) => void; onRequestPresenter: () => void;
-  minimized?: boolean; onMinimize: () => void; controlsRef?: Ref<CallControls>; onMicrophoneState: (enabled: boolean) => void; onConnectionState: (connected: boolean) => void;
-  onSpeakingChanged: (identities: string[]) => void;
+  minimized?: boolean; onMinimize: () => void; controlsRef?: Ref<CallControls>;
+  mic: boolean; connected: boolean; onMicrophoneState: (enabled: boolean) => void; onConnectionState: (connected: boolean) => void;
+  onSpeakingChanged: (identities: string[]) => void; onMutedChanged: (identities: string[]) => void;
+  speakingIds: string[]; mutedIds: string[]; onInvite: () => void; waiting: boolean;
   presence?: ChannelUser[]; ownUid: string; onRemoteAudioState: (available: boolean) => void;
   onMediaError: (message: string) => void; onReconnect: () => Promise<void>; onReload: () => void;
 }) {
@@ -45,9 +50,9 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
   const objectUrl = useRef<string | null>(null);
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [audioTracks, setAudioTracks] = useState<PlayableTrack[]>([]);
-  const [connected, setConnected] = useState(false);
+  // The call bar and the expanded panel read the same state. A fast change of
+  // role may batch disconnect + connect together and must not lose the latter.
   const [connectionLabel, setConnectionLabel] = useState('Conectando à sala…');
-  const [mic, setMic] = useState(false);
   const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -55,6 +60,7 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
   const [mediaIssue, setMediaIssue] = useState<ReturnType<typeof mediaFailure>>();
   const deviceAttempt = useRef<object | null>(null);
   const intentionalDisconnect = useRef(false);
+  const leaving = useRef(false);
   const [playlist, setPlaylist] = useState<Playlist>({ items: [], currentItemIndex: 0, currentItemStatus: 1 });
   const [url, setUrl] = useState('');
   const [localSource, setLocalSource] = useState('');
@@ -66,12 +72,11 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
   const noticeRef = useRef(onNotice);
   noticeRef.current = onNotice;
   useEffect(() => { onRemoteAudioState(audioTracks.length > 0 && connected); }, [audioTracks, connected, onRemoteAudioState]);
-  useEffect(() => { onMicrophoneState(mic); }, [mic, onMicrophoneState]);
-  useEffect(() => { onConnectionState(connected); }, [connected, onConnectionState]);
   useImperativeHandle(controlsRef, () => ({
     toggleMicrophone: () => void toggle('mic'),
     startAudio: () => { void unlockAudio(); },
     reconnect: () => { void reconnectMedia(); },
+    leave: () => { void leave(); },
   }));
 
   async function unlockAudio() {
@@ -82,13 +87,14 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
 
   useEffect(() => {
     alive.current = true; deviceAttempt.current = null; setBusy(false); setMediaIssue(undefined);
-    setMic(false); setCamera(false); setConnected(false); setError(''); setTiles([]); setAudioTracks([]);
+    setMic(false); setCamera(false); setConnected(false); setConnectionLabel('Conectando à sala…');
+    setError(''); setTiles([]); setAudioTracks([]);
     const key = `${call.ndcId}:${call.threadId}`;
     if (recovery.current.key !== key) { recovery.current = { key, attempts: 0 }; preferredRelay.current = false; }
     let cancelled = false;
     let established = false;
     let tryingRelay = false;
-    intentionalDisconnect.current = false;
+    leaving.current = false; intentionalDisconnect.current = false;
     const room = call.provider === 'agora' ? new AgoraRoom(call) : new Room({ adaptiveStream: true, dynacast: true, singlePeerConnection: false, disconnectOnPageLeave: true });
     roomRef.current = room;
     const monitor = room instanceof Room ? observeRtc(room, value => { if (!cancelled) setDiagnostic(value); }) : null;
@@ -97,26 +103,40 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
       onAttempt: () => { monitor?.note('client-offer'); setConnectionLabel('Negociando conexão de mídia…'); },
       onError: () => monitor?.note('client-offer-error'),
     }) : null;
-    let lastSpeaking = '';
+    let lastSpeaking = '', lastMuted = '';
+    function clearLevels() {
+      lastSpeaking = ''; lastMuted = '';
+      onSpeakingChanged([]); onMutedChanged([]);
+    }
     const updateSpeaking = () => {
       if (cancelled) return;
+      if (intentionalDisconnect.current) return;
       const identities = room instanceof Room
         ? activeSpeakerIdentities(room.activeSpeakers)
         : [...room.activeSpeakers];
-      const ids = [...new Set(identities)].sort();
+      const ids = [...new Set(identities.map(id => id === room.localParticipant.identity ? ownUid : id))].sort();
       const key = ids.join('|');
       if (key !== lastSpeaking) { lastSpeaking = key; onSpeakingChanged(ids); }
     };
-    onSpeakingChanged([]);
+    clearLevels();
     room.on(RoomEvent.ActiveSpeakersChanged, updateSpeaking);
     const update = () => {
       if (cancelled) return;
+      if (intentionalDisconnect.current) return;
+      const muted = mutedMicrophones(room.remoteParticipants.values());
+      // A moderação ou o dispositivo também podem silenciar o microfone.
+      if (room instanceof Room && !call.audience) {
+        setMic(room.localParticipant.isMicrophoneEnabled);
+        if (call.mode === 'video') setCamera(room.localParticipant.isCameraEnabled);
+      }
+      if (muted.join('|') !== lastMuted) { lastMuted = muted.join('|'); onMutedChanged(muted); }
       const next: Tile[] = [], audio: PlayableTrack[] = [];
       const add = (participant: RtcParticipant, local: boolean) => {
+        const identity = local ? ownUid : participant.identity;
         const videos = [...participant.trackPublications.values()].filter(p => p.kind === Track.Kind.Video && p.track && !p.isMuted);
         const name = participant.name || participant.identity || 'Participante';
-        if (!videos.length) next.push({ id: participant.identity, name, local });
-        for (const publication of videos) next.push({ id: publication.trackSid, name, track: publication.track, local });
+        if (!videos.length) next.push({ id: identity, identity, name, local });
+        for (const publication of videos) next.push({ id: publication.trackSid, identity, name, track: publication.track, local });
         if (!local) for (const publication of participant.trackPublications.values()) {
           if (publication.kind === Track.Kind.Audio && publication.track && !publication.isMuted) audio.push(publication.track);
         }
@@ -126,12 +146,12 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
       room.remoteParticipants.forEach(participant => add(participant, false));
       setTiles(next); setAudioTracks(audio); updateSpeaking();
     };
-    [RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed, RoomEvent.ParticipantConnected,
+    [RoomEvent.TrackPublished, RoomEvent.TrackUnpublished, RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed, RoomEvent.ParticipantConnected,
       RoomEvent.ParticipantDisconnected, RoomEvent.TrackMuted, RoomEvent.TrackUnmuted,
       RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.ParticipantNameChanged,
     ].forEach(event => room.on(event, update));
     room.on(RoomEvent.Reconnecting, () => {
-      if (!cancelled) { setConnectionLabel('Reconectando…'); setConnected(false); onSpeakingChanged([]); }
+      if (!cancelled) { setConnectionLabel('Reconectando…'); setConnected(false); clearLevels(); }
     });
     room.on(RoomEvent.Reconnected, () => {
       if (!cancelled) { setConnected(true); setConnectionLabel('Conectado'); setError(''); onMediaError(''); update(); }
@@ -159,7 +179,7 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
         if (monitor) issue.message += ' [' + monitor.summary() + ']';
         setConnected(false); setMic(false); setCamera(false); setAudioTracks([]);
         setMediaIssue(issue); setConnectionLabel('Desconectado');
-        setError(issue.message); onMediaError(issue.message); onSpeakingChanged([]);
+        setError(issue.message); onMediaError(issue.message); clearLevels();
         if (issue.retry) void recoverOnce();
       }
     });
@@ -209,7 +229,7 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
       handshake?.dispose();
       monitor?.dispose();
       room.removeAllListeners();
-      onMicrophoneState(false); onConnectionState(false); onRemoteAudioState(false); onSpeakingChanged([]);
+      setMic(false); setConnected(false); onRemoteAudioState(false); clearLevels();
       mediaTransition.current = lifecycle.dispose();
       if (roomRef.current === room) roomRef.current = null;
     };
@@ -224,16 +244,16 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
       intentionalDisconnect.current = true;
       setError(ended); setMediaIssue(undefined); onMediaError(ended);
       setConnected(false); setConnectionLabel('Encerrado');
-      setMic(false); setCamera(false); setAudioTracks([]); onSpeakingChanged([]);
+      setMic(false); setCamera(false); setAudioTracks([]); onSpeakingChanged([]); onMutedChanged([]);
       deviceAttempt.current = null; setBusy(false);
-      void roomRef.current?.disconnect();
+      onNotice(ended); onEnd();
     }
   }, [packet, call.threadId, call.ndcId]);
 
 
   async function toggle(kind: 'mic' | 'camera') {
     const room = roomRef.current;
-    if (!room || deviceAttempt.current || busy) return;
+    if (!room || deviceAttempt.current || busy || leaving.current) return;
     if (!connected) { onNotice('A chamada não está conectada. Use “Reconectar”.'); return; }
     if (call.audience) { onRequestPresenter(); return; }
     const attempt = {}; deviceAttempt.current = attempt;
@@ -242,17 +262,34 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
     try {
       if (kind === 'mic') await room.localParticipant.setMicrophoneEnabled(enabled);
       else await room.localParticipant.setCameraEnabled(enabled);
-      if (!alive.current || roomRef.current !== room) return;
-      if (kind === 'mic') setMic(enabled); else setCamera(enabled);
+      if (!alive.current || roomRef.current !== room || leaving.current || intentionalDisconnect.current) {
+        if (enabled) {
+          if (kind === 'mic') await room.localParticipant.setMicrophoneEnabled(false);
+          else await room.localParticipant.setCameraEnabled(false);
+        }
+        return;
+      }
+      const active = room instanceof Room
+        ? (kind === 'mic' ? room.localParticipant.isMicrophoneEnabled : room.localParticipant.isCameraEnabled)
+        : enabled;
+      if (kind === 'mic') setMic(active); else setCamera(active);
+      if (!enabled && active) throw new Error('O dispositivo continua ativo.');
+      onMediaError('');
     } catch (err) {
       // Falha de publicação não pode deixar um dispositivo capturando com a UI desligada.
+      let unsafe = !enabled;
       if (enabled) {
         try {
           if (kind === 'mic') await room.localParticipant.setMicrophoneEnabled(false);
           else await room.localParticipant.setCameraEnabled(false);
-        } catch { /* O desligamento da sala também libera os dispositivos. */ }
+        } catch { unsafe = true; }
       }
       if (!alive.current || roomRef.current !== room) return;
+      if (unsafe) {
+        onNotice('Não foi possível confirmar o desligamento do dispositivo. Saindo da chamada.');
+        await leave();
+        return;
+      }
       if (kind === 'mic') setMic(false); else setCamera(false);
       const issue = mediaFailure(err, kind === 'mic' ? 'microphone' : 'camera');
       setMediaIssue(issue); setError(issue.message); onMediaError(issue.message); onNotice(issue.message);
@@ -262,7 +299,7 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
   }
 
   async function reconnectMedia(relay = preferredRelay.current) {
-    if (deviceAttempt.current || busy) return;
+    if (deviceAttempt.current || busy || leaving.current) return;
     const attempt = {}; deviceAttempt.current = attempt;
     setBusy(true); setError(''); setMediaIssue(undefined);
     preferredRelay.current = relay;
@@ -270,9 +307,8 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
     try {
       intentionalDisconnect.current = true;
       await roomRef.current?.disconnect();
-      if (!alive.current) return;
+      if (!alive.current || leaving.current) return;
       setMic(false); setCamera(false); setConnected(false);
-      onMicrophoneState(false); onConnectionState(false);
       await onReconnect();
     } catch (err) {
       if (!alive.current) return;
@@ -283,14 +319,20 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
   }
 
   async function leave() {
-    if (busy) return;
-    setBusy(true);
+    if (leaving.current) return;
+    leaving.current = true; intentionalDisconnect.current = true;
+    deviceAttempt.current = null;
+    setBusy(true); setConnected(false); setMic(false); setCamera(false);
+    setAudioTracks([]); setConnectionLabel('Saindo…');
     resolver.current?.abort();
     projectionTracks.current.forEach(track => track.stop());
-    intentionalDisconnect.current = true;
-    await roomRef.current?.disconnect();
-    try { await api('/rtc/leave', { method: 'POST', body: {} }); }
-    catch { onNotice('A conexão local foi encerrada; o serviço não confirmou a saída.'); }
+    const current = roomRef.current;
+    const results = await Promise.allSettled([
+      Promise.resolve().then(() => current?.disconnect()),
+      api('/rtc/leave', { method: 'POST', body: {} }),
+    ]);
+    if (!alive.current || current !== roomRef.current) return;
+    if (results[1].status === 'rejected') onNotice('O serviço não confirmou a saída. Confira a lista da sala.');
     onEnd();
   }
 
@@ -376,16 +418,25 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
     } catch (err) { if (alive.current) setError(err instanceof Error ? err.message : 'Não foi possível reproduzir o vídeo.'); }
   }
 
-  const signalingPresenters = presence.filter(user => !user.isOffline && user.joinRole === 1 && user.userProfile?.uid !== ownUid && String(user.channelUid) !== String(call.channelUid));
-  const displayTiles = [...tiles];
-  for (const user of signalingPresenters) {
-    const matches = displayTiles.some(tile => tile.id === String(user.channelUid) || tile.id === user.userProfile?.uid || tile.name === user.userProfile?.nickname);
-    if (!matches) displayTiles.push({ id: 'presence-' + user.channelUid, name: user.userProfile?.nickname || 'Participante', local: false });
+  const members = presence.filter(user => !user.isOffline && user.joinRole > 0);
+  const lookup = (id: string) => members.find(u => u.userProfile?.uid === id ||
+    (u.channelUid != null && u.channelUid !== 0 && String(u.channelUid) === id));
+  const displayTiles = tiles.filter(t => t.local || t.track || lookup(t.identity)?.joinRole !== 2);
+  for (const user of members) {
+    if (user.joinRole !== 1 || user.userProfile?.uid === ownUid ||
+        (call.channelUid != null && user.channelUid === call.channelUid)) continue;
+    const identity = user.userProfile?.uid || String(user.channelUid);
+    if (!displayTiles.some(t => lookup(t.identity) === user)) {
+      displayTiles.push({ id: 'presence-' + identity, identity, name: user.userProfile?.nickname || 'Participante', local: false });
+    }
   }
+  const people = Math.max(members.length, new Set(displayTiles.map(t => t.identity)).size);
+  const micLabel = call.audience ? waiting ? 'Cancelar pedido para falar' : call.presenterPolicy?.requiresApproval === false ? 'Participar da chamada' : 'Pedir para falar'
+    : mic ? 'Desligar microfone' : 'Ligar microfone';
 
   return <section className={`call-panel ${call.mode === 'projection' ? 'projection-panel' : ''} ${minimized ? 'is-minimized' : ''}`} aria-label="Sala de chamada">
     <div className="call-heading"><div className="eyebrow"><span className={connected ? 'live-dot' : 'offline-dot'} />{call.mode === 'projection' ? 'SALA DE PROJEÇÃO' : call.mode === 'video' ? 'CHAMADA DE VÍDEO' : 'CHAMADA DE VOZ'}</div><span className="subtle">{connectionLabel}{call.audience ? ' · ouvinte' : ' · participante'}</span><button className="icon-button" title="Minimizar sala e continuar ouvindo" aria-label="Minimizar sala e continuar ouvindo" onClick={onMinimize}><ChevronDown size={18} /></button></div>
-    <div className="call-title-row"><h2>{call.title}</h2><span className="pill">{displayTiles.length || '—'} participantes</span></div>
+    <div className="call-title-row"><h2>{call.title}</h2><span className="pill">{people || '…'} {people === 1 ? 'pessoa' : 'pessoas'}</span></div>
     {error && <div className="inline-error" role="alert"><AlertCircle size={16} />{error}</div>}{error && mediaIssue?.kind === 'update' && <button type="button" className="button secondary small" onClick={onReload}>Atualizar interface</button>}{error && mediaIssue?.retry && <button type="button" className="button secondary small reconnect-media" disabled={busy} onClick={() => void reconnectMedia()}>Reconectar chamada · dispositivos desligados</button>}{error && mediaIssue?.kind === 'connection' && call.provider === 'livekit' && <button type="button" className="button secondary small" disabled={busy} onClick={() => void reconnectMedia(!preferredRelay.current)}>{preferredRelay.current ? 'Tentar rota normal' : 'Tentar via TURN do serviço'}</button>}
     {diagnostic && <details className="rtc-diagnostic"><summary>Diagnóstico local da conexão</summary><pre>{diagnostic}</pre><small>Somente estados e contagens; sem dados pessoais. Apagado ao fechar a página.</small></details>}
     {call.mode === 'projection' && call.canManageProjection && !call.audience && <div className="projection-host">
@@ -401,17 +452,35 @@ export default function CallPanel({ call, packet, onEnd, onNotice, onRequestPres
       }} /></label><span className="subtle">{projecting ? 'Transmitindo vídeo e áudio pela sala' : 'O arquivo local não é enviado para armazenamento.'}</span></div>
     </div>}
     <div className={`participant-grid ${call.mode === 'projection' ? 'projection-viewers' : ''}`}>
-      {connected && !displayTiles.length && <div className="connecting"><p>Nenhuma mídia de outro participante foi recebida.</p><small>Conectar à sala não confirma que o áudio está chegando.</small></div>}{!connected && !error ? <div className="connecting"><LoaderCircle className="spin" size={28} /><p>Preparando uma conexão segura…</p></div> : displayTiles.map(tile => <div className={`participant ${tile.track ? 'with-video' : ''}`} key={tile.id}>
-        {tile.track ? <Media track={tile.track} local={tile.local} /> : <div className="participant-avatar">{tile.name.slice(0, 1).toUpperCase()}</div>}
-        <span className="participant-name">{tile.local ? 'Você' : tile.name}{tile.id.startsWith('presence-') && ' · mídia ainda não recebida'}</span>
-      </div>)}
+      {connected && !displayTiles.length && <div className="connecting"><p>Nenhuma mídia de outro participante foi recebida.</p><small>Conectar à sala não confirma que o áudio está chegando.</small></div>}{!connected && !error ? <div className="connecting"><LoaderCircle className="spin" size={28} /><p>Preparando uma conexão segura…</p></div> : displayTiles.map(tile => {
+        const person = lookup(tile.identity)?.userProfile;
+        const off = connected && (tile.local ? !mic : mutedIds.includes(tile.identity));
+        const talking = connected && !off && speakingIds.includes(tile.identity);
+        const name = tile.local ? 'Você' : person?.nickname || tile.name;
+        return <div className={'participant' + (tile.track ? ' with-video' : '')} key={tile.id} data-speaking={talking}>
+          {tile.track ? <Media track={tile.track} local={tile.local}/> : <div className="native-call-portrait aa-tile-avatar">
+            {talking && <span className="native-speaking-ring" aria-hidden="true"/>}
+            <NativeAvatar name={name} profile={person}/>
+            {off && <ApkIcon name="ic_voice_muted" className="aa-mute-badge"/>}
+          </div>}
+          <span className="participant-name">{tile.track && off && <ApkIcon name="ic_voice_muted"/>}{name}
+            {off && <span className="sr-only">Microfone desligado</span>}
+            {tile.id.startsWith('presence-') && ' · aguardando mídia'}</span>
+        </div>;
+      })}
     </div>
     <div className="call-controls">
-      <button className={`control-button ${!mic ? 'muted' : ''}`} title={mic ? 'Desligar microfone' : 'Ligar microfone'} aria-label={mic ? 'Desligar microfone' : 'Ligar microfone'} disabled={!connected || busy} onClick={() => void toggle('mic')}>{mic ? <Mic /> : <MicOff />}</button>
-      {call.mode === 'video' && <button className={`control-button ${!camera ? 'muted' : ''}`} title={camera ? 'Desligar câmera' : 'Ligar câmera'} aria-label={camera ? 'Desligar câmera' : 'Ligar câmera'} disabled={!connected || busy} onClick={() => void toggle('camera')}>{camera ? <Video /> : <VideoOff />}</button>}
-      <button className="control-button" aria-label="Liberar reprodução de áudio" title="Liberar reprodução de áudio" onClick={() => void unlockAudio()}><Volume2 /></button>
+      <button className={'control-button' + (!mic && !call.audience ? ' muted' : '')} title={micLabel}
+        aria-label={micLabel} disabled={!connected || busy} onClick={() => void toggle('mic')}>
+        <ApkIcon name={call.audience ? 'ic_rtc_request_join_audio' : mic ? 'ic_rtc_bottom_mute' : 'ic_rtc_bottom_mute_checked'}/>
+      </button>
+      {call.mode === 'video' && !call.audience && <button className="control-button" title={camera ? 'Desligar câmera' : 'Ligar câmera'}
+        aria-label={camera ? 'Desligar câmera' : 'Ligar câmera'} disabled={!connected || busy} onClick={() => void toggle('camera')}>
+        <ApkIcon name={camera ? 'ic_rtc_join_video' : 'ic_rtc_join_video_disable'}/></button>}
+      <button className="control-button" aria-label="Liberar reprodução de áudio" title="Liberar reprodução de áudio" onClick={() => void unlockAudio()}><ApkIcon name="ic_chat_input_menu_speaker" className="aa-speaker-icon"/></button>
+      <button className="control-button" aria-label="Convidar membro" title="Convidar membro" disabled={!connected} onClick={onInvite}><ApkIcon name="ic_rtc_invite"/></button>
       {call.mode === 'projection' && <button className="control-button" aria-label="Mostrar ou ocultar playlist" onClick={() => setShowPlaylist(!showPlaylist)}><ListVideo /></button>}
-      <button className="control-button hangup" title="Sair da sala" aria-label="Sair da sala" disabled={busy} onClick={() => void leave()}><PhoneOff /></button>
+      <button className="control-button hangup" title="Desligar chamada" aria-label="Desligar chamada" onClick={() => void leave()}><ApkIcon name="ic_chat_input_end_button"/></button>
     </div>
     {call.mode === 'projection' && showPlaylist && <div className="playlist">
       <h3><ListVideo size={17} /> Na sala <span className="subtle">{playlist.items.length} vídeos</span></h3>

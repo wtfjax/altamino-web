@@ -9,5 +9,7 @@ import './forum/overlays.css';
 import './forum/chat.css';
 import './forum/community.css';
 import './forum/members.css';
+import './forum/profile.css';
+import './forum/room.css';
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><Forum /></React.StrictMode>);

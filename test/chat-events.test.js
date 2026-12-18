@@ -1,6 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { channelTypeFromMessage, describeSystemMessage, roomDescription } from '../src/chat-events.js';
+import { channelTypeFromMessage, describeSystemMessage, joinableStart, roomDescription } from '../src/chat-events.js';
+
+test('só o aviso da chamada atual oferece a entrada como ouvinte', () => {
+  const history = [107, 0, 110, 108, 111, 107, 0, 120].map(type => ({ type }));
+  assert.equal(joinableStart(history, 1), 5);
+  assert.equal(joinableStart(history, 4), -1);
+  assert.equal(joinableStart(history, 0), -1);
+  assert.equal(joinableStart([...history, { type: 110 }], 1), -1);
+  assert.equal(joinableStart([{ type: 0 }], 1), -1);
+  assert.equal(joinableStart([], 1), -1);
+  for (const [type, channel] of [[107, 1], [108, 4], [109, 3], [114, 5]]) {
+    assert.equal(joinableStart([{ type }, { type: 0 }], channel), 0);
+  }
+});
 
 test('eventos de entrada e live viram mensagens de sistema legíveis', () => {
   assert.equal(describeSystemMessage({ type: 101, author: { nickname: 'Pessoa' } }).text, 'Pessoa entrou na conversa');

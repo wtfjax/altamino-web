@@ -1,32 +1,35 @@
-# Faixa de chamada do APK — 3.4.33730
+# Interface de chamadas
 
-Solicitação: reproduzir a organização da captura fornecida pelo usuário, sem participantes ou destaque de fala simulados.
+## Controles na conversa
 
-## Fontes extraídas
+- Abrir a conversa mostra a chamada disponível. **Entrar** conecta como ouvinte. O microfone e a câmera permanecem desligados.
+- O ouvinte pode pedir para falar ou confirmar a participação quando a sala permite. Quando há fila, o botão também permite cancelar o pedido. A promoção mantém o microfone desligado até a pessoa ligá-lo.
+- O botão **Convidar membro** lista os participantes da conversa. A pessoa escolhe um nome e confirma antes do envio. A opção fica indisponível para quem já está na chamada.
+- O botão vermelho desliga. Os três pontos da faixa abrem a sala completa. O controle de minimizar devolve a conversa com o mesmo papel de parede.
+- No computador, o painel de detalhes exibe as informações da conversa. Em telas pequenas, a engrenagem abre esse painel sobre a conversa.
 
-`apk-layouts/fragment_voice_chat.xml`, `sr_live_user_container.xml`, `sr_recycler_presenter_item.xml`, `item_voice_presenter_cell.xml`, `item_voice_presenter_cell_pair.xml`, `user_avatar_layout_mini_nobadge.xml`. Dimensões resolvidas de `resources.arsc` em `apk-call-dimens.json`; métodos DEX relevantes em `apk-layouts/call-details.txt`.
+## Referência visual
 
-- Faixa superior: 64 dp, margens verticais 5/10 dp.
-- Miniaturas: 34 dp; faixa de lista de 44 dp; contador com largura de 34 dp e ponto de 8 dp.
-- Avatar: retrato ocupa 78% do contêiner, sem selos na miniatura.
-- Grade de apresentadores: coluna = 0,316 × largura útil; altura = 0,85 × largura da coluna. Avatar ocupa 55% da célula. Nick de 11 dp, altura reservada de 20 dp.
-- `findHost` consulta `ChannelUser.isHost` entre os apresentadores. O organizador real do chat é o fallback (`hostUserForChatThread`); não escolher o primeiro falante como anfitrião.
-- A lista superior recebe apresentadores e audiência, removendo o anfitrião já destacado. A grade mostra os apresentadores.
-- `UserSpeakingView.setVolumeLevel`: nível zero oculta o destaque. O verde não é acionado por papel, presença ou entrada.
-- Cor `avatar_stroke_speaking`: `#98FF27`; ponto `pure_green_oval`: `#00FF00`; etiqueta “AO VIVO”: `#5ED700`, raio de 5 dp.
-- Selo “Anfitrião”: branco, texto preto de 8 dp, raio de 2 dp.
-- Ícone de entrada: `ic_rtc_join_audio.png` original, registrado no manifesto de 102 recursos.
+Os arquivos de referência do APK Android estão em [apk-layouts](apk-layouts/). A leitura incluiu `fragment_voice_chat.xml`, `sr_live_user_container.xml`, `sr_recycler_presenter_item.xml`, `item_voice_presenter_cell.xml`, `item_voice_presenter_cell_pair.xml`, `user_avatar_layout_mini_nobadge.xml` e `chat_input_layout_right_bottons.xml`. As medidas estão em [apk-call-dimens.json](apk-call-dimens.json) e os recursos em [apk-assets.json](apk-assets.json).
 
-## Implementação
+| Elemento | Referência do aplicativo |
+| --- | --- |
+| Faixa superior | Altura de 64 dp, miniaturas de 34 dp na faixa de 44 dp e ponto verde de 8 dp |
+| Anfitrião | Sinalização `isHost` entre os apresentadores, com o organizador do chat como alternativa |
+| Participantes | A linha superior reúne apresentadores e ouvintes, sem repetir o anfitrião já destacado |
+| Grade de voz | Três colunas com 31,6% da largura útil, altura de 85% da coluna e retrato de 55% da célula |
+| Entrada e pedido de voz | `ic_rtc_join_audio` e `ic_rtc_request_join_audio` |
+| Microfone e mudo | `ic_rtc_bottom_mute`, `ic_rtc_bottom_mute_checked` e selo `ic_voice_muted` |
+| Convite e saída | `ic_rtc_invite` e `ic_chat_input_end_button` |
 
-`NativeCallHeader.tsx` desenha essa faixa acima das mensagens, sobre o wallpaper existente. Não possui outro player nem instancia conexão RTC.
+## Sinal de fala
 
-O `CallPanel` existente permanece montado: continuam os mesmos elementos de áudio e a conexão LiveKit em modo de dois PeerConnections, que o usuário confirmou funcionando. O verde vem de `RoomEvent.ActiveSpeakersChanged`, `isSpeaking` e publicação de áudio não mutada; para o adaptador Agora opcional, vem do evento real `volume-indicator`. Não usa relógio, fala aleatória ou áudio sintético.
+A borda verde usa `#98FF27`. Dois pulsos em `#46C635` se alternam em um ciclo de 3,5 segundos com defasagem de 1,75 segundo, seguindo a temporização encontrada em `CircleRippleView`. O navegador adapta as medidas ao tamanho disponível. A preferência por movimento reduzido mantém apenas a borda.
 
-Organizador, usuários e papéis vêm dos perfis/sinalização reais. A audiência não vira apresentador. A cor só é exibida com transporte conectado. Silêncio, mute, saída e desconexão removem o destaque.
+O destaque depende dos eventos de fala da conexão de mídia. Silêncio, microfone desligado, saída e desconexão removem o verde. O cliente identifica as pessoas pelo usuário ou pelo identificador da conexão. A interface apresenta o estado de mudo quando há informação correspondente.
 
-## Verificação e limites
+## O que foi testado
 
-Testes de lógica e renderização dos componentes reais verificam ordenação, fallback do anfitrião, ausência de usuários inventados, remoção do verde no silêncio/desconexão e ausência de captura/player extra.
+Os testes automáticos cobrem a composição da lista, a identificação do anfitrião e os estados de fala, mudo e desconexão. No navegador, uma sala local simulou a entrada, a promoção com e sem aprovação, o cancelamento, a mudança de estado do microfone, a indicação de fala, o convite e a saída. Os controles também foram examinados em telas de 320 e 390 pixels de largura.
 
-A renderização em sessão real do navegador integrado depende de login nessa aba; o usuário estava usando uma sessão externa funcional durante a alteração. Não afirmar comparação pixel a pixel ou validação ao vivo do novo destaque sem observar o evento real. Não interromper o microfone ativo nem reiniciar o backend para aplicar este ajuste de interface.
+Os arquivos originais de ícones foram conferidos byte a byte. A animação foi recriada em CSS. Não houve comparação lado a lado com um aparelho, chamada com outra pessoa ou teste de áudio e vídeo entre navegador e Android nesta versão.

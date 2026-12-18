@@ -110,6 +110,14 @@ export class ForumService extends EventEmitter {
       this.joined.add(ndc); return { userProfile: this.profile };
     }
     if (route === 'community/membership-request' && method === 'POST') return { communityMembershipRequest: { status: 1 } };
+    if (route === 'user-profile/' + friend.uid) {
+      return { userProfile: { ...friend, ndcId: ndc, level: 2, reputation: 14, membersCount: 27, joinedCount: 6, visitorsCount: 9,
+        content: 'Este é um perfil de demonstração local.', mediaList: [[100, 'https://media.altamino.top/example.jpg']],
+        extensions: { style: { backgroundColor: '#4E5279' }, customTitles: [{ title: 'Arte', color: '#00ff00' }] } } };
+    }
+    if (route === 'blog' && method === 'GET' && url.searchParams.get('type') === 'user-all') {
+      return { blogList: [publicPost(ndc, 0), { ...publicPost(ndc, 1), hidden: true }, { ...publicPost(ndc, 2), author: this.profile }] };
+    }
     if (route === 'feed/blog-all') {
       const blogList = Array.from({ length: 15 }, (_, i) => this.getPost(ndc, 'post-' + ndc + '-' + i));
       const term = (url.searchParams.get('q') || '').toLowerCase();
@@ -121,6 +129,7 @@ export class ForumService extends EventEmitter {
       return { blog };
     }
     if (route === 'media/upload' && method === 'POST' && bytes?.length && contentType === 'image/png') return { mediaValue: 'https://media.altamino.top/fixture.png' };
+    if (route === 'flag' && method === 'POST') return {};
     if (route === 'link-resolution') return { linkInfoV2: { extensions: { linkInfo: {
       objectId: body.objectId, ndcId: ndc, shortCode: this.linkCode ?? 'Test0123',
     } } } };

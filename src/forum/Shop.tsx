@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { BadgeCheck, ChevronDown, CircleUserRound, Coins, Globe, History, MessageCircle, RefreshCw, Store, Wallet, X } from 'lucide-react';
+import { Coins, Store } from '../BrandIcons';
+import { BadgeCheck, ChevronDown, CircleUserRound, Globe, History, MessageCircle, RefreshCw, Wallet, X } from 'lucide-react';
 import { type ShopTarget, type Space } from './model';
 import { Avatar, Dialog, Empty, Failure, Loading, More, Spinner, useForum, usePages, useRemote } from './shared';
 import { Art, Price, ShopItem, coins, units, type Market, type StoreItem } from './ShopItem';

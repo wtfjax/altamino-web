@@ -3,9 +3,10 @@ import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import project from '../package.json' with { type: 'json' };
 import { AltAmino, ServiceError } from './upstream.js';
 import { scope, identifier, normalizePlaylist, validateMediaUrl, youtubeVideoId } from './protocol.js';
-import { AudioMedia, byteRange } from './audio.js';
+import { AudioMedia, byteRange, voiceUpload } from './audio.js';
 import { CosmeticPackages } from './cosmetics.js';
 import { openChatLink } from './chat-links.js';
 import { registerForum } from './forum.js';
@@ -14,7 +15,7 @@ import { safeMessage, safeProfile, safePacket, safeThread, safePresence } from '
 const ownProfile = p => ({ ...safeProfile(p), content: typeof p.content === 'string' ? p.content.slice(0, 10000) : undefined });
 const SESSION_AGE = 8 * 60 * 60 * 1000;
 // Cookies are shared across ports. Keep this client independent of the chat prototype.
-const cookieName = 'altamino_web_session';
+const cookieName = process.env.PORT === '4319' ? 'altamino_web_session_4319' : 'altamino_web_session';
 const sessionId = req => req.headers.cookie?.split(';').map(p => p.trim())
   .find(p => p.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
 const token = () => randomBytes(32).toString('hex');
@@ -99,7 +100,7 @@ export function createApp({ clientFactory = () => new AltAmino({ rtcTransport: p
   }
 
   app.get('/api/status', (_req, res) => res.json({
-    name: 'AltAmino Web', version: '1.1.0', experimental: true,
+    name: 'AltAmino Web', version: project.version, experimental: true,
     source: { package: 'com.altamino.amino.master', version: '3.4.33730' },
     service: 'service.altamino.top', rtc: 'rtc.kioraa.xyz',
     compatibility: 'Cliente independente. Interoperabilidade de chamadas e projeção com Android em validação.',
@@ -216,6 +217,23 @@ export function createApp({ clientFactory = () => new AltAmino({ rtcTransport: p
     if (range.partial) res.status(206).set('Content-Range', `bytes ${range.start}-${range.end}/${bytes.length}`);
     res.set('Content-Length', String(range.end - range.start + 1)).end(bytes.subarray(range.start, range.end + 1));
   });
+  app.post('/api/chats/:id/voice', session, rateLimit({ windowMs: 60000, limit: 12, legacyHeaders: false,
+    message: { error: 'Aguarde antes de enviar mais mensagens de voz.' } }), async (req, res) => {
+    const { ndcId, threadId } = address(req);
+    const path = scope(ndcId) + '/chat/thread/' + threadId + '/message';
+    const client = req.session.client;
+    const reply = req.body?.replyTo ? { replyMessageId: identifier(req.body.replyTo) } : {};
+    const clip = await voiceUpload(req.body?.data);
+    if (req.aborted || res.destroyed || !client.profile) return;
+    const body = { ...reply, type: 2, content: null, mediaType: 110, mediaUploadValue: clip,
+      clientRefId: Math.floor(Date.now() / 10) % 2147483647 };
+    const result = await client.request(path, { method: 'POST', body });
+    const message = safeMessage(result.message || result);
+    if (!message?.messageId || (message.threadId != null && message.threadId !== threadId)) {
+      throw new ServiceError('Envio sem confirmação. Confira a conversa antes de enviar novamente.');
+    }
+    res.json({ message });
+  });
   app.post('/api/chats/:id/messages', session, async (req, res) => {
     const { ndcId, threadId } = address(req);
     const { content, media, replyTo, stickerId } = req.body || {};
@@ -293,7 +311,7 @@ export function createApp({ clientFactory = () => new AltAmino({ rtcTransport: p
   });
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
-  const dist = fileURLToPath(new URL('../dist/', import.meta.url));
+  const dist = fileURLToPath(new URL('../dist-web/', import.meta.url));
   app.use(express.static(dist));
   app.get('/{*path}', (_req, res) => res.sendFile(dist + 'index.html'));
   app.use((error, req, res, _next) => {

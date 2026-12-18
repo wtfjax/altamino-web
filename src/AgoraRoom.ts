@@ -10,6 +10,7 @@ export interface PlayableTrack {
 }
 export interface RtcParticipant {
   identity: string;
+  isMicrophoneEnabled?: boolean;
   name?: string;
   trackPublications: ReadonlyMap<string, { trackSid: string; kind: string; isMuted: boolean; track?: PlayableTrack }>;
 }
@@ -81,7 +82,8 @@ export class AgoraRoom {
       for (const item of volumes) {
         if (item.level <= 5) continue;
         const id = item.uid === 0 ? String(this.call.channelUid) : String(item.uid);
-        if (id !== String(this.call.channelUid) || this.microphoneEnabled) this.activeSpeakers.add(id);
+        if (id === String(this.call.channelUid) ? this.microphoneEnabled :
+            this.remoteParticipants.get(id)?.isMicrophoneEnabled) this.activeSpeakers.add(id);
       }
       this.emit(RoomEvent.ActiveSpeakersChanged);
     });
@@ -115,7 +117,8 @@ export class AgoraRoom {
       const publications = new Map();
       if (user.videoTrack) publications.set(`v-${id}`, { trackSid: `v-${id}`, kind: 'video', isMuted: !user.hasVideo, track: playable(user.videoTrack) });
       if (user.audioTrack) publications.set(`a-${id}`, { trackSid: `a-${id}`, kind: 'audio', isMuted: !user.hasAudio, track: playable(user.audioTrack) });
-      this.remoteParticipants.set(id, { identity: id, name: this.names.get(id) || `Participante ${id}`, trackPublications: publications });
+      this.remoteParticipants.set(id, { identity: id, name: this.names.get(id) || `Participante ${id}`,
+        isMicrophoneEnabled: user.hasAudio, trackPublications: publications });
     }
     this.emit(RoomEvent.TrackSubscribed);
   }
@@ -130,6 +133,8 @@ export class AgoraRoom {
   private async setMicrophone(enabled: boolean) {
     if (!enabled) {
       this.microphoneEnabled = false;
+      this.activeSpeakers.delete(String(this.call.channelUid));
+      this.emit(RoomEvent.ActiveSpeakersChanged);
       const track = this.mic; this.mic = undefined; track?.close();
       if (!this.disposed) await this.rebuildAudio().catch(() => {});
       return;

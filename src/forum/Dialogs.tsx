@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowUpRight, Check, Copy, Eye, EyeOff, ImagePlus, Link2, LockKeyhole, ShieldCheck, X } from 'lucide-react';
 import { api } from '../api';
 import { type Auth, type Post, type Reference, describe, mediaFile, navigate, pageKey, postHash } from './model';
+import { ProfileSheet, chatPerson } from './Profile';
 import { Avatar, Dialog, Failure, Loading, Spinner, useForum } from './shared';
 
 export function Login({ close, success }: { close: () => void; success: (a: Auth) => void }) {
@@ -200,8 +201,10 @@ export function Share({ post, close }: { post: Post; close: () => void }) {
 }
 
 export function Info({ page, close }: { page: 'about' | 'privacy' | 'profile'; close: () => void }) {
-  const { profile, joined } = useForum();
-  const label = page === 'privacy' ? 'Privacidade' : page === 'profile' ? 'Meu perfil' : 'Sobre o AltAmino Web';
+  const { profile, joined, communityId } = useForum();
+  const local = joined.find(c => c.ndcId === communityId);
+  if (page === 'profile' && profile) return <ProfileSheet person={chatPerson(profile, local?.ndcId || 0, local?.name)} chooseScope close={close}/>;
+  const label = page === 'privacy' ? 'Privacidade' : 'Sobre o AltAmino Web';
   return <Dialog label={label} close={close} className="aa-info">
     {page === 'privacy' ? <><ShieldCheck size={34}/><h2>{label}</h2>
       <p>O servidor local mantém sua sessão em memória. A senha só é usada para entrar. Sair da conta encerra a sessão local.</p>
@@ -209,11 +212,7 @@ export function Info({ page, close }: { page: 'about' | 'privacy' | 'profile'; c
       <p>Os dados, as imagens e as ações vêm do serviço AltAmino. Seus posts, comentários e mensagens são reais. As chamadas só começam quando você escolhe participar.</p>
       <p>O saldo de Amino Coins é compartilhado entre comunidades. A loja mostra o valor antes da confirmação. Compras e alterações de aparência ficam na sua conta.</p>
       <p>Ao chegar ao fim de uma conversa, o site marca as mensagens como lidas. Rascunhos do chat ficam apenas na aba e somem ao sair da conta ou recarregar.</p>
-    </> : page === 'profile' && profile ? <>
-      <Avatar name={profile.nickname} src={profile.icon} size={72}/><h2 dir="auto">{profile.nickname}</h2>
-      {!!profile.content && <p dir="auto">{profile.content}</p>}
-      <p>{joined.length} {joined.length === 1 ? 'comunidade' : 'comunidades'}</p>
-      <button className="aa-pill aa-block" onClick={() => { close(); navigate('#minhas'); }}>Ver minhas comunidades</button>
+      <p>O AltAmino pode registrar visitas ao abrir o perfil completo de alguém. A prévia do feed usa os dados da publicação.</p>
     </> : <><img src="/altamino-oficial-pt.png" width="48" height="48" alt=""/><h2>{label}</h2>
       <p>Cliente web independente para ler, publicar e conversar no AltAmino.</p>
       <p>Cada comunidade escolhe o próprio tema, as abas e a página de entrada. Abra Níveis para conferir os títulos e a reputação. Na Loja, escolha uma comunidade para personalizar o perfil e os chats.</p>

@@ -9,4 +9,4 @@ AltAmino Web é um cliente independente. Não é uma versão oficial do AltAmino
 - As dependências do npm conservam as licenças dos respectivos projetos.
 - O [código público da API do AltAmino](https://github.com/altamino/api/tree/07c5b54e4ea78b3eddce7466cf07d8aadae98d8f) foi consultado como referência dos formatos de dados, dos perfis e das operações da loja. O código do servidor consultado tem licença AGPLv3. O repositório desse servidor não faz parte do pacote.
 
-As cópias de recursos presentes em `dist/` seguem os mesmos termos. O pacote não inclui credenciais, bancos de usuários, sessões gravadas ou capturas de rede.
+As cópias de recursos presentes em `dist-web/` seguem os mesmos termos. O pacote não inclui credenciais de usuários, bancos de usuários, sessões gravadas ou capturas de rede.

@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { identifier, scope } from './protocol.js';
 import { ServiceError } from './upstream.js';
 import { safeThread } from './chat-model.js';
+import { registerRoomTools } from './chat-tools.js';
+import { registerProfiles } from './profiles.js';
 import { registerDirectChats } from './direct-chats.js';
 import { attachTheme, registerCommunityArt } from './community-art.js';
 import { registerSections } from './community-sections.js';
@@ -153,7 +156,9 @@ export function registerForum(app, { viewer, session, guestFactory }) {
     return { path, post, community };
   }
 
-  registerDirectChats(app, { session, info });
+  const rememberContact = registerDirectChats(app, { session, info });
+  registerRoomTools(app, { session, info, pageOffset, rows });
+  registerProfiles(app, { session, reader, info, read, pageOffset, rows, rememberContact });
   const releaseThemes = registerCommunityArt(app, { reader, info });
   registerSections(app, { reader, info, read, pageOffset, rows });
   const releaseShop = registerShop(app, { reader, session, info, read, pageOffset, rows, invalidate });
@@ -251,13 +256,18 @@ export function registerForum(app, { viewer, session, guestFactory }) {
     if (!Array.isArray(urls) || urls.length > 8 || urls.some(url => !mediaUrl(url))) throw new ServiceError('Use imagens enviadas ao AltAmino.', 400);
     const community = await info(client, req.params.ndcId);
     if (!community.joined) throw forbidden();
+    res.json(await publish(client, community, title, content, urls));
+  });
+
+  async function publish(client, community, title, content, urls = []) {
+    if (community.home?.canBlog === false) throw new ServiceError('Esta comunidade não permite blogs.', 403);
     const result = await client.request(scope(community.ndcId) + '/blog', { method: 'POST',
       body: { title, content, type: 0, mediaList: urls.map(url => [100, mediaUrl(url), null, null]), extensions: { privilegeOfCommentOnPost: 1 } } });
     invalidate(client);
     const post = postCard(result.blog, community);
     if (!post) throw new ServiceError('O AltAmino não confirmou a publicação. Confira o feed antes de enviar de novo.');
-    res.json({ post });
-  });
+    return { post };
+  }
 
   async function memberPost(req) {
     const client = req.session.client;
@@ -268,6 +278,10 @@ export function registerForum(app, { viewer, session, guestFactory }) {
   app.post('/api/posts/:ndcId/:id/link', session, async (req, res) => {
     const client = req.session.client;
     const { post, community } = await item(client, req.params.ndcId, req.params.id);
+    res.json({ url: await postLink(client, post, community) });
+  });
+
+  async function postLink(client, post, community) {
     if (!community.public) throw new ServiceError('A comunidade é restrita.', 403);
     const data = await client.request(scope(community.ndcId) + '/link-resolution',
       { method: 'POST', body: { objectId: post.id, objectType: post.type === 2 ? 2 : 1 } });
@@ -275,14 +289,51 @@ export function registerForum(app, { viewer, session, guestFactory }) {
     if (link?.objectId !== post.id || Number(link.ndcId) !== community.ndcId || !/^[a-zA-Z0-9]{6,32}$/.test(link.shortCode || '')) {
       throw new ServiceError('Não foi possível gerar o link do AltAmino.');
     }
-    res.json({ url: 'https://altamino.top/p/' + link.shortCode });
+    return 'https://altamino.top/p/' + link.shortCode;
+  }
+
+  // The Android server accepts blog posts, but not the old native repost type.
+  // Keep the exact preview scoped to this session. A confirmation can be sent once.
+  const previews = new WeakMap();
+  app.post('/api/posts/:ndcId/:id/repost/preview', session, async (req, res) => {
+    const { client, path, post, community } = await memberPost(req);
+    if (community.home?.canBlog === false) throw new ServiceError('Esta comunidade não permite blogs.', 403);
+    const url = await postLink(client, post, community);
+    const plain = text => text.replace(/\[[^\]\n]*\]/g, '').replace(/\s+/g, ' ').trim();
+    const title = 'Repost • ' + [...(plain(post.title) || 'Publicação de ' + plain(post.author.nickname))].slice(0, 145).join('');
+    const credit = 'Publicação original de ' + (plain(post.author.nickname) || 'Membro') + '\n' + url;
+    const confirmation = randomUUID();
+    const expires = Date.now() + 5 * 60_000;
+    previews.set(client, { confirmation, path, title, credit, expires });
+    res.json({ confirmation, title, credit, url });
+  });
+  app.post('/api/posts/:ndcId/:id/repost', session, async (req, res) => {
+    const note = requiredText(req.body?.note ?? '', 2000, 'Comentário', true);
+    const { client, path, community } = await memberPost(req);
+    const draft = previews.get(client);
+    if (!draft || draft.path !== path || draft.confirmation !== req.body?.confirmation || Date.now() >= draft.expires) {
+      throw new ServiceError('A prévia expirou. Abra o post e confira o link novamente.', 409);
+    }
+    previews.delete(client);
+    if (!community.public) throw forbidden();
+    res.json(await publish(client, community, draft.title, [note, draft.credit].filter(Boolean).join('\n\n')));
+  });
+  app.post('/api/posts/:ndcId/:id/review', session, async (req, res) => {
+    const flagType = req.body?.reason;
+    if (![0, 1, 2, 3, 4, 5, 200].includes(flagType)) throw invalid();
+    const message = requiredText(req.body?.message ?? '', 2000, 'Detalhes', true);
+    const { client, post, community } = await memberPost(req);
+    if (post.author.uid === client.profile.uid) throw new ServiceError('Esta publicação é sua.', 400);
+    await client.request(scope(community.ndcId) + '/flag', { method: 'POST',
+      body: { objectId: post.id, objectType: post.type === 2 ? 2 : 1, flagType, message } });
+    res.json({ sent: true });
   });
   app.post('/api/posts/:ndcId/:id/vote', session, async (req, res) => {
     const vote = req.body?.vote;
-    if (![1, -1, 0].includes(vote)) throw invalid();
+    if (![1, 0].includes(vote)) throw invalid();
     const { client, path } = await memberPost(req);
     await client.request(path + '/vote', vote === 0 ? { method: 'DELETE' } :
-      { method: 'POST', body: { value: vote === 1 ? 4 : -1 } });
+      { method: 'POST', body: { value: 4 } });
     invalidate(client);
     res.json({ vote });
   });

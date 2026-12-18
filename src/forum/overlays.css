@@ -132,14 +132,14 @@
 @keyframes aa-pulse { from { opacity:.5 } to { opacity:.92 } }
 
 @media (max-width:725px) {
-  .aa-dialog:not(.aa-drawer,.aa-lightbox) { width:calc(100vw - 24px); max-height:calc(100dvh - 28px); border-radius:20px; }
+  .aa-dialog:not(.aa-drawer,.aa-lightbox,.aa-profile) { width:calc(100vw - 24px); max-height:calc(100dvh - 28px); border-radius:20px; }
   .aa-dialog.aa-reader { width:100%; height:100dvh; max-height:100dvh; border:0; border-radius:0; }
   .aa-reader>.aa-dialog-body { padding:0 16px 24px; }
   .aa-reader>.aa-dialog-body>.aa-close { margin-right:-6px; right:8px; }
   .aa-full .aa-post-title { font-size:21px; }
   .aa-full .aa-byline { margin-bottom:12px; padding-right:36px; }
   .aa-comment-body { padding-left:13px; }
-  .aa-dialog:not(.aa-reader,.aa-drawer,.aa-lightbox)>.aa-dialog-body { padding:26px 22px; gap:14px; }
+  .aa-dialog:not(.aa-reader,.aa-drawer,.aa-lightbox,.aa-profile)>.aa-dialog-body { padding:26px 22px; gap:14px; }
   .aa-form :is(input,select,textarea),.aa-dialog .aa-url,.aa-discussion textarea { font-size:16px; }
   .aa-discussion .aa-comment-login { font-size:13px; }
   .aa-toast { bottom:16px; }

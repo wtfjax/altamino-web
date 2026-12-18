@@ -32,8 +32,46 @@ export function pictures(...groups) {
   }
   return result;
 }
-export function person(author, community) {
+// Keep the public art already supplied with the post. Opening a preview must not
+// trigger a profile visit. Contact and device properties never belong here.
+export function publicAppearance(author, full = false) {
+  const style = author?.extensions?.style;
+  const appearance = {};
+  const covers = pictures(author?.mediaList).slice(0, full ? 20 : 5);
+  if (covers.length) appearance.covers = covers;
+  const background = pictures(style?.backgroundMediaList)[0]?.url;
+  if (background) appearance.background = background;
+  const color = themeColor(style?.backgroundColor);
+  if (color) appearance.color = color;
+  const text = compact(author?.content, full ? 30000 : 2000);
+  if (text) appearance.bio = text;
+  const titles = list(author?.extensions?.customTitles).slice(0, 20).map(item => ({
+    title: compact(item?.title, 100), color: themeColor(item?.color) ?? (Number.isSafeInteger(item?.color) ? item.color : undefined),
+  })).filter(row => row.title);
+  if (titles.length) appearance.titles = titles;
+  const since = isoTime(author?.createdTime);
+  if (since) appearance.since = since;
+  if (author?.isNicknameVerified === true) appearance.verified = true;
+  if (author?.isGlobal || author?.ndcId === 0) {
+    const handle = compact(author.aminoId, 100);
+    if (handle) appearance.handle = handle;
+  }
+  for (const [target, field] of [['following', 'joinedCount'], ['followers', 'membersCount'], ['visits', 'visitorsCount']]) {
+    if (target === 'visits' && !full) continue;
+    if (Number.isSafeInteger(author?.[field]) && author[field] >= 0) appearance[target] = author[field];
+  }
+  return Object.keys(appearance).length ? appearance : undefined;
+}
+
+export function person(author, community, full = false) {
   const result = { nickname: compact(author?.nickname, 100) || 'Membro', icon: mediaUrl(author?.icon) };
+  if (typeof author?.uid === 'string' && idPattern.test(author.uid) && !author.status && !author.isBlocked && !author.isBlocking &&
+      !author.hidden && !author.needHidden && (author.ndcId == null || !community || author.ndcId === community.ndcId)) {
+    result.uid = author.uid;
+    result.ndcId = community?.ndcId ?? author.ndcId ?? 0;
+    if (community?.name) result.spaceName = community.name;
+    result.appearance = publicAppearance(author, full);
+  }
   const selected = author?.avatarFrame || author?.iconFrame;
   const frame = selected?.frameId === invisibleFrame ? undefined : selected;
   const frameIcon = mediaUrl(frame?.icon);
@@ -41,7 +79,7 @@ export function person(author, community) {
     '/api/shop/' + community.ndcId + '/frames/art/' + frame.frameId + '?start=0' : undefined;
   if (frameIcon || preview) result.frame = { icon: frameIcon, name: compact(frame.name, 100), preview };
   const levels = community?.home?.levels;
-  if (levels !== null && community?.levelsEnabled !== false && !author?.extensions?.__disabledLevel__ &&
+  if (community?.ndcId !== 0 && levels !== null && community?.levelsEnabled !== false && !author?.extensions?.__disabledLevel__ &&
       Number.isSafeInteger(author?.level) && author.level > 0 && author.level <= 100 &&
       (author.ndcId == null || !community || author.ndcId === community.ndcId)) {
     result.level = author.level;

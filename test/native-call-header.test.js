@@ -54,3 +54,15 @@ test('header visual não monta outro player nem solicita captura', () => {
   assert.doesNotMatch(html, /<audio|<video|getUserMedia|fake|demo/i);
   assert.match(html, /3 pessoas na sala/);
 });
+
+test('controles exibem a arte de convite e o sinal de mudo apenas com estado confirmado', () => {
+  const renderState = connected => renderToStaticMarkup(createElement(Header, { users, connected, error:'',
+    speakingIds:['unit-host'], mutedIds:['1','3'], onInvite(){}, onProfile(){}, onControls(){}, onAudio(){}, onReconnect(){} }));
+  const html = renderState(true);
+  assert.match(html,/ic_rtc_invite.png/);
+  assert.match(html,/Convidar membro/);
+  assert.match(html,/Ver perfil de Unit host/);
+  assert.equal(html.match(/class="apk-icon aa-mute-badge"/g)?.length,1);
+  assert.doesNotMatch(html,/native-speaking-ring/);
+  assert.doesNotMatch(renderState(false),/aa-mute-badge/);
+});

@@ -8,9 +8,25 @@ export function channelTypeFromMessage(message) {
   return null;
 }
 
+// O histórico vem em ordem cronológica. Um aviso antigo não pode convidar
+// para uma chamada diferente, mesmo quando as duas usam o mesmo tipo.
+export function joinableStart(messages, channelType) {
+  const active = Number(channelType);
+  if (!active) return -1;
+  for (let index = messages.length - 1; index >= 0; --index) {
+    const kind = channelTypeFromMessage(messages[index]);
+    if (kind !== null) return kind === active ? index : -1;
+  }
+  return -1;
+}
+
 export function describeSystemMessage(message) {
   const name = message.author?.nickname || 'Uma pessoa';
   const type = Number(message.type);
+  const coins = message.extensions?.tippingCoins;
+  if (type === 120 && Number.isSafeInteger(coins) && coins > 0) {
+    return { text: name + ' enviou ' + coins + (coins === 1 ? ' moeda' : ' moedas') + ' ao anfitrião', kind: 'tip', channelType: null };
+  }
   const descriptions = {
     100: ['Mensagem apagada', 'deleted'],
     101: [`${name} entrou na conversa`, 'join'],

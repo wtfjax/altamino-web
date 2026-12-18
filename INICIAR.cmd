@@ -14,7 +14,7 @@ if not exist "node_modules\express\package.json" (
   call npm ci --no-audit --no-fund
   if errorlevel 1 goto erro
 )
-if not exist "dist\index.html" (
+if not exist "dist-web\index.html" (
   call npm run build
   if errorlevel 1 goto erro
 )

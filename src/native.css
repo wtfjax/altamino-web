@@ -243,8 +243,16 @@
 .native-call-audience::-webkit-scrollbar{display:none}
 .native-call-audience>[role=listitem]{flex-shrink:0}
 .native-call-more{align-self:center;color:white;letter-spacing:1px;padding:5px 3px;min-width:22px;font-size:12px}
-.native-speaking-ring{position:absolute;inset:0;border:2px solid #98ff27;border-radius:50%;box-shadow:0 0 5px #98ff2770;pointer-events:none;z-index:3}
-.native-call-person.is-speaking .avatar-portrait{border-color:#98ff27!important}
+.native-speaking-ring{position:absolute;inset:9%;background:#98ff27;border-radius:50%;pointer-events:none}
+.native-speaking-ring:before,.native-speaking-ring:after{
+  content:"";position:absolute;inset:0;border-radius:50%;background:#46c635;
+  animation:aa-speaking 3500ms cubic-bezier(.42,0,.58,1) infinite;
+}
+.native-speaking-ring:after{animation-delay:1750ms;opacity:0}
+.native-call-person:is(.audience,.host){--ripple-scale:1.35}
+.native-call-person.is-speaking .avatar-portrait{border-color:#98ff27}
+@keyframes aa-speaking{from{transform:scale(1);opacity:.8}to{transform:scale(var(--ripple-scale,1.5));opacity:0}}
+@media(prefers-reduced-motion:reduce){.native-speaking-ring:before,.native-speaking-ring:after{animation:none;opacity:0}.native-speaking-ring{inset:7%}}
 .native-voice-presenters{display:grid;grid-template-columns:repeat(3,31.6%);column-gap:2.6%;grid-auto-rows:calc((100cqw - 20px)*.316*.85);padding:10px 10px 0;background:#0003;border-radius:6px}
 .native-voice-presenters>[role=listitem]{min-width:0}
 .native-call-person.presenter{width:100%;padding-top:2%;min-width:0}

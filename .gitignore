@@ -2,6 +2,7 @@ node_modules/
 .stage/
 .qa/
 dist/
+dist-web/
 .env
 .env.*
 !.env.example

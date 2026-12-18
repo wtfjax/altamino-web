@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Info, Plus, Search, Store, X } from 'lucide-react';
+import { Store } from '../BrandIcons';
+import { Info, Plus, Search, X } from 'lucide-react';
 import { Levels } from './Members';
 import { type CommunityTab, type Space, people, spaceHash } from './model';
 import { Avatar, Dialog, Empty, Failure, JoinButton, Loading, useForum, useRemote } from './shared';
