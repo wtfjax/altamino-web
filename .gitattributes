@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.gif binary
+*.ttf binary
+*.ico binary
+*.webp binary
+*.woff2 binary
+dist/assets/* -text
