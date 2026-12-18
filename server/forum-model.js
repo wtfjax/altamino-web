@@ -1,6 +1,6 @@
 // Conversion between AltAmino's Android API and the small public web responses.
 // Never forward whole profiles, community configurations or moderation metadata.
-import { ServiceError } from './upstream.js';
+import { ServiceError } from './http-client.js';
 import { communityHome, themeColor } from './community-navigation.js';
 
 const mediaHosts = new Set(['media.altamino.top', 's1.narvii.com', 'static.narvii.com']);

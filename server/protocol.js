@@ -1,21 +1,25 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { Buffer } from 'buffer';
+import { hmac } from '@noble/hashes/hmac.js';
+import { sha1 } from '@noble/hashes/legacy.js';
+import { randomBytes } from '@noble/hashes/utils.js';
 
-// Constantes do protocolo cliente encontradas em libanimate.so do APK fornecido.
-// Não são credenciais de usuário. Permanecem no servidor por separação de responsabilidades.
+// Parâmetros públicos de compatibilidade do protocolo, sem dados de usuário.
+// https://github.com/altamino/websocket/tree/7fcd897693325ae655be51d1827d2eea84aeaa68/helpers/processors
+// SHA-1 é exigido por esse protocolo legado, sem uso para senhas ou novas chaves.
 const MESSAGE_KEY = Buffer.from('dfa5ed192dda6e88a12fe12130dc6206b1251e44', 'hex');
 const DEVICE_KEY = Buffer.from('e7309ecc0953c6fa60005b2765f99dbbc965c8e9', 'hex');
 
 export function signMessage(body) {
   const bytes = Buffer.from(body);
   // A API valida HMAC sobre os bytes HTTP reais, não a representação JNI do APK.
-  const digest = createHmac('sha1', MESSAGE_KEY).update(bytes).digest();
+  const digest = hmac(sha1, MESSAGE_KEY, bytes);
   return Buffer.concat([Buffer.from([25]), digest]).toString('base64');
 }
 
 export function createDeviceId(entropy = randomBytes(20)) {
   if (entropy.length !== 20) throw new Error('O identificador exige 20 bytes.');
   const body = Buffer.concat([Buffer.from([25]), entropy]);
-  return Buffer.concat([body, createHmac('sha1', DEVICE_KEY).update(body).digest()])
+  return Buffer.concat([body, hmac(sha1, DEVICE_KEY, body)])
     .toString('hex').toUpperCase();
 }
 

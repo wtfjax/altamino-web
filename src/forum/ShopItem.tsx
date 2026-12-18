@@ -1,3 +1,5 @@
+import { artwork, canSignIn } from '../runtime';
+import { useArt } from '../useArt';
 import { useState, type ReactNode } from 'react';
 import { Coins } from '../BrandIcons';
 import { ArrowLeft, Check, CircleUserRound, MessagesSquare, ShieldCheck, Sparkles } from 'lucide-react';
@@ -50,7 +52,8 @@ export function Art({ kind, item, large = false, local }: { kind: Kind; item: St
   const [broken, hide] = useState<string[]>([]);
   const frame = kind === 'frames';
   const native = large && item.resourceUrl && profile && !item.preview;
-  const sources = frame && !large ? [item.image, item.preview] : [item.preview, item.image];
+  const preview = useArt(!large && frame && item.image && !broken.includes(item.image) ? undefined : item.preview);
+  const sources = frame && !large ? [item.image, preview] : [preview, item.image];
   const image = sources.find(src => src && !broken.includes(src));
   const art = image && <img alt="" src={image} referrerPolicy="no-referrer" decoding="async"
     loading={large ? 'eager' : 'lazy'} onError={() => hide(old => [...old, image])}/>;
@@ -59,7 +62,7 @@ export function Art({ kind, item, large = false, local }: { kind: Kind; item: St
     {large && !frame && (native || item.preview) && <NativeBubble own preview={item.preview}
       resource={{ resourceUrl: native ? item.resourceUrl : undefined, config: item.config }}>Oi, tudo bem?</NativeBubble>}
     {large && frame ? <span className="aa-try-frame">
-      <Avatar name={avatar?.nickname || 'AltAmino'} src={avatar ? avatar.icon : '/altamino-oficial-pt.png'} size={88}/>{art}
+      <Avatar name={avatar?.nickname || 'AltAmino'} src={avatar ? avatar.icon : artwork('/altamino-oficial-pt.png')} size={88}/>{art}
     </span> : art || (frame ? <CircleUserRound size={54}/> : <MessagesSquare size={54}/>)}
   </div>;
 }
@@ -118,7 +121,7 @@ export function ShopItem({ item, market, close, done, changeSpace }: Chosen) {
   let action: ReactNode;
   const submit = (title: string, click: () => void, disabled = false) =>
     <button className="aa-pill aa-primary aa-block" disabled={busy || disabled} onClick={click}>{busy && <Spinner/>}{title}</button>;
-  if (!profile) action = submit('Entrar na conta', () => { close(); login(); });
+  if (!profile) action = submit(canSignIn ? 'Entrar na conta' : 'Como usar minha conta', () => { close(); login(); });
   else if (!member || (item.owned && !canApply)) action = <>
     <p>Escolha uma das suas comunidades para usar este item.</p>{submit('Selecionar comunidade', changeSpace)}
   </>;

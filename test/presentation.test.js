@@ -65,7 +65,7 @@ test('bolha usa nove fatias e escala 320 dpi do APK, espelhando apenas mensagens
 test('os recursos visuais locais correspondem ao inventário e aos hashes do APK', async () => {
   const { readFile, readdir } = await import('node:fs/promises');
   const { createHash } = await import('node:crypto');
-  const manifest = JSON.parse(await readFile(new URL('../docs/apk-assets.json', import.meta.url), 'utf8'));
+  const manifest = JSON.parse(await readFile(new URL('../reference/apk-assets.json', import.meta.url), 'utf8'));
   const names = manifest.map(item => item.file);
   assert.equal(new Set(names).size, 124);
   assert.deepEqual(names.sort(), (await readdir(new URL('../public/apk/', import.meta.url))).sort());

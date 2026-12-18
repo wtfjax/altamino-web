@@ -7,3 +7,7 @@
 *.ico binary
 *.webp binary
 *.woff2 binary
+docs/** -text
+docs/assets/** -diff
+docs/fonts/OFL.txt -diff
+*.zip binary

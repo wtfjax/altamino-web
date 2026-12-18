@@ -108,7 +108,7 @@ body:has(dialog[open], .aa-chat:not([hidden])) { overflow:hidden; }
 .aa-top-end { justify-content:flex-end; gap:8px; }
 .aa-brand { display:inline-flex; align-items:center; gap:7px; height:40px; }
 .aa-brand img { width:37px; height:37px; border-radius:26%; }
-.aa-dialog img[src="/altamino-oficial-pt.png"], .aa-chat .native-brand-icon { border-radius:26%; }
+.aa-dialog .aa-dialog-logo, .aa-chat .native-brand-icon { border-radius:26%; }
 .aa-brand span { color:var(--text); }
 :root[data-theme=light] .aa-brand span { color:#241b94; }
 .aa-brand span { font-size:28px; font-weight:850; letter-spacing:-1.45px; line-height:1; padding-bottom:3px; }

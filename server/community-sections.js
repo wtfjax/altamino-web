@@ -1,5 +1,5 @@
 import { scope } from './protocol.js';
-import { ServiceError } from './upstream.js';
+import { ServiceError } from './http-client.js';
 import { mediaUrl, person, pictures, postCard } from './forum-model.js';
 
 const batch = 24;

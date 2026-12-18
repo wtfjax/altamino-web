@@ -1,6 +1,5 @@
-import { rateLimit } from 'express-rate-limit';
 import { scope, identifier } from './protocol.js';
-import { ServiceError } from './upstream.js';
+import { ServiceError } from './http-client.js';
 import { mediaUrl, requiredText, positiveId } from './forum-model.js';
 import { safeThread } from './chat-model.js';
 
@@ -35,7 +34,7 @@ function checked(thread, ndcId, person) {
   if (!chat.icon) chat.icon = person.icon;
   return chat;
 }
-export function registerDirectChats(app, { session, info }) {
+export function registerDirectChats(app, { session, info, rateLimit }) {
   const invitations = new WeakMap();
   const contacts = new WeakMap();
   function remember(client, ndcId, profiles) {

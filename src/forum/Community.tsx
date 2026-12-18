@@ -1,3 +1,4 @@
+import { useArt } from '../useArt';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Store } from '../BrandIcons';
 import { Info, Plus, Search, X } from 'lucide-react';
@@ -33,9 +34,10 @@ function palette(color: string, tint: string): CommunityStyle {
 function CommunityBanner({ space, art, onSearch }: { space: Space; art?: Art; onSearch: () => void }) {
   const [missing, hide] = useState<string[]>([]);
   const valid = (url?: string) => url && !missing.includes(url) ? url : '';
-  const header = valid(art?.images.header);
-  const banner = valid(art?.images.banner);
-  const background = valid(art?.images.background);
+  const header = valid(useArt(art?.images.header));
+  const banner = valid(useArt(art?.images.banner));
+  const background = valid(useArt(art?.images.background));
+  const logo = useArt(space.icon ? undefined : art?.images.logo);
   const [portrait, setPortrait] = useState('');
   const [info, show] = useState(false);
   return <>
@@ -51,7 +53,7 @@ function CommunityBanner({ space, art, onSearch }: { space: Space; art?: Art; on
       </div> : <Cover space={space} eager/>}
     </div>
     <div className="aa-space-title">
-      <Avatar name={space.name} src={space.icon || art?.images.logo} size={86}/>
+      <Avatar name={space.name} src={space.icon || logo} size={86}/>
       <div className="aa-community-name"><h1 dir="auto">{space.name}</h1>
         <div className="aa-community-meta">
           <button className="aa-space-info" onClick={() => show(true)} title="Sobre a comunidade">

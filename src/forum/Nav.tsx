@@ -1,3 +1,4 @@
+import { canSignIn } from '../runtime';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowUpRight, Bookmark, Check, ChevronDown, ChevronRight, CircleHelp, CircleUserRound, Compass, Ellipsis,
   Gamepad2, Globe2, Home, Info, Layers3, LogOut, Menu, MessageCircle, Moon, Music2, Palette, PawPrint, Plus,
@@ -62,7 +63,7 @@ export function Sidebar({ route, term, info, close }: {
     <Group title="Recursos">
       <button onClick={() => info('about')}><Info/><span>Sobre o AltAmino</span></button>
       <button onClick={() => info('privacy')}><ShieldCheck/><span>Privacidade</span></button>
-      {!profile && <button className="aa-drawer-login" onClick={() => login()}><CircleUserRound/><span>Entrar na conta</span></button>}
+      {!profile && <button className="aa-drawer-login" onClick={() => login()}><CircleUserRound/><span>{canSignIn ? 'Entrar na conta' : 'Usar minha conta'}</span></button>}
     </Group>
   </nav>;
 }
@@ -128,7 +129,7 @@ export function Topbar({ term, light, theme, changeLanguage, info, logout, toggl
       <button className="aa-icon aa-open-chat" aria-label="Abrir chats" title="Chats" onClick={() => chat()}><MessageCircle size={22}/></button>
       <button className="aa-pill aa-create" aria-label="Criar publicação" onClick={() => create(joined.some(c => c.ndcId === community) ? community : undefined)}>
         <Plus size={20}/><span>Criar</span></button>
-      {!profile && <button className="aa-pill aa-primary aa-enter" disabled={boot} onClick={() => login()}>Entrar</button>}
+      {!profile && <button className="aa-pill aa-primary aa-enter" disabled={boot} onClick={() => login()}>{canSignIn ? 'Entrar' : 'Usar conta'}</button>}
       <div ref={menu} className="aa-account">
         <button className="aa-icon" aria-label={profile ? 'Menu da conta' : 'Mais opções'} aria-expanded={open} onClick={() => open ? close() : setOpen(true)}>
           {profile ? <Avatar name={profile.nickname} src={profile.icon} size={36}/> : <Ellipsis size={23}/>}

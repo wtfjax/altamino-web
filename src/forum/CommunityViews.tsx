@@ -1,3 +1,4 @@
+import { canSignIn } from '../runtime';
 import { useState } from 'react';
 import { BookOpen, ChevronRight, ExternalLink, Folder, Image as ImageIcon, ListTree, LockKeyhole,
   MessageCircle, Newspaper, ShieldCheck, Trophy } from 'lucide-react';
@@ -148,7 +149,7 @@ export function Restricted({ space, chats = false }: { space: Space; chats?: boo
   const { profile, login } = useForum();
   return <Empty title={chats ? 'Chats para membros' : 'Conteúdo para membros'} icon={<LockKeyhole size={32}/>}>
     <p>{!space.open ? 'O acesso depende da aprovação da equipe.' : 'Participe da comunidade para abrir esta seção.'}</p>
-    {!profile ? <button className="aa-pill aa-primary" onClick={() => login()}>Entrar na conta</button> : <JoinButton space={space}/>}
+    {!profile ? <button className="aa-pill aa-primary" onClick={() => login()}>{canSignIn ? 'Entrar na conta' : 'Como usar minha conta'}</button> : <JoinButton space={space}/>}
   </Empty>;
 }
 

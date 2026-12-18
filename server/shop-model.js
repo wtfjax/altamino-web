@@ -1,5 +1,5 @@
 import { mediaUrl } from './forum-model.js';
-import { ServiceError } from './upstream.js';
+import { ServiceError } from './http-client.js';
 
 // Values and field names from AltAmino's StoreItemType, RestrictType and StoreService.
 export const sections = Object.freeze({

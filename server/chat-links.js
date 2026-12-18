@@ -1,4 +1,4 @@
-import { ServiceError } from './upstream.js';
+import { ServiceError } from './http-client.js';
 import { identifier, scope } from './protocol.js';
 
 export function normalizeChatLink(value) {

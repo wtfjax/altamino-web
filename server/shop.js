@@ -1,7 +1,7 @@
+import { Buffer } from 'buffer';
 import { registerChatTips } from './chat-tools.js';
-import { randomUUID } from 'node:crypto';
 import { scope, identifier } from './protocol.js';
-import { ServiceError } from './upstream.js';
+import { ServiceError } from './http-client.js';
 import { person, positiveId } from './forum-model.js';
 import { sections, selectedBubble, storeEntry, page, movement, walletBalance } from './shop-model.js';
 import { CosmeticPackages } from './cosmetics.js';
@@ -163,7 +163,7 @@ export function registerShop(app, { reader, session, info, read, pageOffset, row
     if (!Number.isSafeInteger(start) || start < 0 || start > 10000) throw invalid();
     const ctx = await context(req, true);
     const data = await verifyOffer(ctx, id, start);
-    const confirmId = randomUUID();
+    const confirmId = globalThis.crypto.randomUUID();
     pending.set(ctx.client, { ...data, confirmId, ndcId: ctx.ndcId, kind: ctx.section.group, until: Date.now() + 120000 });
     res.json({ ...data, confirmId });
   });

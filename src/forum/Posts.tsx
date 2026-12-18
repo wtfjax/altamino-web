@@ -1,3 +1,4 @@
+import { artwork } from '../runtime';
 import { useEffect, useState, useRef, type FormEvent } from 'react';
 import { MessageCircle, Check, Send, X } from 'lucide-react';
 import { PostMenu } from './PostActions';
@@ -104,13 +105,13 @@ export function PostCard({ value, full = false, hide, priority = false, onCommen
     <footer className="aa-actions">
       <button className="aa-pill aa-heart" title={post.vote > 0 ? 'Descurtir' : 'Curtir'}
         aria-label={post.vote > 0 ? 'Descurtir' : 'Curtir'} aria-pressed={post.vote > 0} disabled={busy} onClick={() => void like()}>
-        <img className="aa-post-symbol" alt="" src={post.vote > 0 ? '/apk/ic_vote_heart.png' : '/apk/ic_vote_none.png'}/>
+        <img className="aa-post-symbol" alt="" src={artwork(post.vote > 0 ? '/apk/ic_vote_heart.png' : '/apk/ic_vote_none.png')}/>
         <strong>{count(Math.max(0, post.votes))}</strong>
       </button>
       <button className="aa-pill" title="Comentários" aria-label={post.comments + (post.comments === 1 ? ' comentário' : ' comentários')} onClick={() => onComment ? onComment() : navigate(postHash(post) + '?comentarios=1')}>
-        <img className="aa-post-symbol" alt="" src="/apk/ic_comment.png"/>{count(post.comments)}</button>
+        <img className="aa-post-symbol" alt="" src={artwork('/apk/ic_comment.png')}/>{count(post.comments)}</button>
       <button className="aa-pill" aria-label="Compartilhar" title="Compartilhar" onClick={() => share(post)}>
-        <img className="aa-post-symbol" alt="" src="/apk/ic_share_grey.png"/><span className="aa-action-label">Compartilhar</span></button>
+        <img className="aa-post-symbol" alt="" src={artwork('/apk/ic_share_grey.png')}/><span className="aa-action-label">Compartilhar</span></button>
       <PostMenu post={post} hide={hide}/>
     </footer>
     {message && <Failure message={message}/>}

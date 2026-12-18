@@ -1,10 +1,11 @@
-import { createHash } from 'node:crypto';
+import { Buffer } from 'buffer';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { unzipSync } from 'fflate';
-import { ServiceError } from './upstream.js';
+import { ServiceError } from './http-client.js';
 import { themeColor } from './community-navigation.js';
 
 const MB = 1024 * 1024;
-const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const hash = bytes => Buffer.from(sha256(typeof bytes === 'string' ? Buffer.from(bytes) : bytes)).toString('hex');
 const invalid = () => new ServiceError('O tema desta comunidade está indisponível.', 422);
 const roles = { banner: 'titlebar-image', header: 'titlebar-background-image', background: 'background-image', logo: 'logo' };
 const descriptors = new WeakMap();
@@ -75,7 +76,7 @@ export class CommunityArt {
   cache = new Map();
   pending = new Map();
   size = 0;
-  constructor(download = fetch) { this.download = download; }
+  constructor(download = globalThis.fetch.bind(globalThis)) { this.download = download; }
   async read(space) {
     const descriptor = descriptors.get(space);
     if (!descriptor) return { images: {} };
@@ -95,7 +96,7 @@ export class CommunityArt {
     finally { this.pending.delete(version); }
   }
   async load({ url, tag, version }) {
-    const res = await this.download(url, { redirect: 'error', signal: AbortSignal.timeout(14000) });
+    const res = await this.download(url, { redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(14000) });
     if (!res.ok || !res.body) throw invalid();
     if (Number(res.headers.get('content-length')) > 12 * MB) { await res.body.cancel(); throw invalid(); }
     const chunks = [];

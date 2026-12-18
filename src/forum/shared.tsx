@@ -1,3 +1,4 @@
+import { artwork } from '../runtime';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, CircleAlert, LoaderCircle, Plus, Check, LockKeyhole, X, RefreshCw, Clock3 } from 'lucide-react';
 import { api } from '../api';
@@ -121,7 +122,7 @@ export function JoinButton({ space, mini = false, showJoined = false }: { space:
 }
 
 export function Mark({ compact = false }: { compact?: boolean }) {
-  return <a className="aa-brand" href="#inicio" aria-label="AltAmino, início"><img src="/altamino-oficial-pt.png" alt=""/>{!compact && <span>altamino</span>}</a>;
+  return <a className="aa-brand" href="#inicio" aria-label="AltAmino, início"><img src={artwork('/altamino-oficial-pt.png')} alt=""/>{!compact && <span>altamino</span>}</a>;
 }
 
 export function GoAll() {

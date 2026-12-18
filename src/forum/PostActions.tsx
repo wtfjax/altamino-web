@@ -1,3 +1,4 @@
+import { artwork } from '../runtime';
 import { useState, type FormEvent } from 'react';
 import { Bookmark, BookmarkCheck, BookOpen, Copy, EyeOff } from 'lucide-react';
 import { api } from '../api';
@@ -91,16 +92,16 @@ export function PostMenu({ post, hide }: { post: Post; hide?: () => void }) {
       const rect = e.currentTarget.getBoundingClientRect();
       position(rect.top > 270 && innerHeight - rect.bottom < 270);
       show(!open);
-    }} aria-expanded={open}><img className="aa-post-symbol" src="/apk/ic_share_more.png" width="23" height="20" alt=""/></button>
+    }} aria-expanded={open}><img className="aa-post-symbol" src={artwork('/apk/ic_share_more.png')} width="23" height="20" alt=""/></button>
     {open && <div className={'aa-pop-list' + (above ? ' aa-above' : '')} onClick={() => show(false)}>
       {post.community.public && <button onClick={() => void choose('repost')}>
-        <img className="aa-post-symbol" src="/apk/ic_link_share_repost.png" alt=""/>Repostar com link</button>}
+        <img className="aa-post-symbol" src={artwork('/apk/ic_link_share_repost.png')} alt=""/>Repostar com link</button>}
       <button onClick={() => save(post)}>{bookmarked ? <BookmarkCheck size={18}/> : <Bookmark size={18}/>}{bookmarked ? 'Remover dos salvos' : 'Salvar post'}</button>
       <button onClick={() => share(post)}><Copy size={18}/>Copiar link</button>
       <a href={spaceHash(post.community.ndcId)}><BookOpen size={18}/>Ver comunidade</a>
       {hide && <button onClick={hide}><EyeOff size={18}/>Ocultar do feed</button>}
       {(!profile || post.author.uid !== profile.uid) && <button onClick={() => void choose('review')}>
-        <img className="aa-post-symbol" src="/apk/ic_flag_grey.png" alt=""/>Marcar para revisão</button>}
+        <img className="aa-post-symbol" src={artwork('/apk/ic_flag_grey.png')} alt=""/>Marcar para revisão</button>}
     </div>}
     {action === 'review' && <Review post={post} close={close}/>}
     {action === 'repost' && <Dialog className="aa-repost" label="Repostar com link" close={close} locked={busy}>

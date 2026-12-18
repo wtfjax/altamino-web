@@ -78,3 +78,5 @@ export function safePacket({ t, o }) {
     },
   };
 }
+
+export const ownProfile = p => ({ ...safeProfile(p), content: typeof p.content === 'string' ? p.content.slice(0, 10000) : undefined });

@@ -1,10 +1,12 @@
+import { artwork } from './runtime';
+import { useArt } from './useArt';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { api } from './api';
 import { androidColor, bubbleGeometry, formatLine, mediaUrl, namePresentation } from './presentation.js';
 import type { Profile, VisualPackage } from './types';
 
 export function ApkIcon({ name, className = '' }: { name: string; className?: string }) {
-  return <img className={`apk-icon ${className}`} src={`/apk/${name}.png`} alt="" draggable={false} />;
+  return <img className={`apk-icon ${className}`} src={artwork(`/apk/${name}.png`)} alt="" draggable={false} />;
 }
 
 interface PackageData { config: Record<string, unknown>; assets: Record<string, string> }
@@ -62,8 +64,8 @@ export function Nickname({ profile, fallback = 'Participante', showLevel = true 
   const badgeImage = mediaUrl(badge?.icon || badge?.imageUrl);
   return <span className="native-nickname">
     <b className="nickname-text" style={namePresentation(profile)} dir="auto">{profile?.nickname || fallback}</b>
-    {Number.isInteger(level) && level >= 1 && level <= 20 && <img className="level-badge" src={`/apk/ranking_badge_small_lvl${level}.png`} alt={`Nível ${level}`} title={`Nível ${level}`} />}
-    {Number(profile?.accountMembershipStatus) === 1 && <img className="plus-badge" src="/apk/amino_plus_badge_wide.png" alt="Amino+" title="Amino+" />}
+    {Number.isInteger(level) && level >= 1 && level <= 20 && <img className="level-badge" src={artwork(`/apk/ranking_badge_small_lvl${level}.png`)} alt={`Nível ${level}`} title={`Nível ${level}`} />}
+    {Number(profile?.accountMembershipStatus) === 1 && <img className="plus-badge" src={artwork('/apk/amino_plus_badge_wide.png')} alt="Amino+" title="Amino+" />}
     {badgeImage ? <img className="profile-badge" src={badgeImage} alt={badge?.label || 'Insígnia'} /> : (badge?.emoji || badge?.kind === 'emoji' && badge?.value) ? <span className="profile-badge-emoji">{badge.emoji || badge.value}</span> : null}
     {profile?.isNicknameVerified && <span className="verified-badge" aria-label="Verificado">✓</span>}
   </span>;
@@ -81,7 +83,8 @@ export function NativeBubble({ resource, children, transparent = false, own = fa
 }) {
   const data = usePackage(transparent ? undefined : resource);
   const config = data?.config || resource?.config;
-  const source = asset(data, config?.backgroundPath) || (preview?.startsWith('/api/shop/') ? preview : undefined);
+  const fallback = useArt(preview?.startsWith('/api/shop/') ? preview : undefined);
+  const source = asset(data, config?.backgroundPath) || fallback;
   const [image, setImage] = useState<{ src: string; width: number; height: number }>();
   useEffect(() => {
     if (!source) return;

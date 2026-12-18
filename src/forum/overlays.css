@@ -144,3 +144,7 @@
   .aa-discussion .aa-comment-login { font-size:13px; }
   .aa-toast { bottom:16px; }
 }
+.aa-portable-steps { text-align:left; margin:0 0 20px; padding-left:1.5rem; line-height:1.55; font-size:14px; }
+.aa-portable-steps li+li { margin-top:6px; }
+.aa-login a.aa-pill { text-decoration:none; }
+.aa-security svg { flex:none; }

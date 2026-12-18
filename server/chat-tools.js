@@ -1,8 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { rateLimit } from 'express-rate-limit';
 import { scope, identifier } from './protocol.js';
 import { person, positiveId } from './forum-model.js';
-import { ServiceError } from './upstream.js';
+import { ServiceError } from './http-client.js';
 
 const base = '/api/chats/:id';
 const forbidden = () => new ServiceError('Esta ação exige participação no chat.', 403);
@@ -26,7 +24,7 @@ async function thread({ client, endpoint, ndcId, threadId }) {
   return chat;
 }
 
-export function registerRoomTools(app, { session, info, pageOffset, rows }) {
+export function registerRoomTools(app, { session, info, pageOffset, rows, rateLimit }) {
   async function members(room, start) {
     const { client, ndcId, endpoint } = room;
     const community = ndcId ? await info(client, ndcId) : { ndcId: 0, joined: true };
@@ -90,7 +88,7 @@ export function registerChatTips(app, { session, balance, exclusive, invalidate 
     if (host.uid !== uid) throw changed();
     const total = await balance(room.client);
     if (coins > total) throw new ServiceError('Saldo insuficiente.', 409);
-    const confirmation = randomUUID();
+    const confirmation = globalThis.crypto.randomUUID();
     drafts.set(room.client, { endpoint: room.endpoint, confirmation, uid: host.uid, name: host.nickname,
       coins, balance: total, expires: Date.now() + 120_000 });
     res.json({ host, coins, balance: total, confirmation });

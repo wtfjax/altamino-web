@@ -1,3 +1,4 @@
+import { canSignIn } from '../runtime';
 import { useEffect, useRef, useState } from 'react';
 import { Coins, Store } from '../BrandIcons';
 import { BadgeCheck, ChevronDown, CircleUserRound, Globe, History, MessageCircle, RefreshCw, Wallet, X } from 'lucide-react';
@@ -21,7 +22,7 @@ function SignIn({ wallet }: { wallet?: boolean }) {
   const { login } = useForum();
   return <Empty title={wallet ? 'Sua carteira' : 'Sua coleção'} icon={wallet ? <Wallet size={32}/> : <Store size={32}/>}>
     <p>{wallet ? 'Entre para consultar seu saldo e o extrato de Amino Coins.' : 'Entre para usar as suas molduras e os seus balões de chat.'}</p>
-    <button className="aa-pill aa-primary" onClick={() => login()}>Entrar na conta</button>
+    <button className="aa-pill aa-primary" onClick={() => login()}>{canSignIn ? 'Entrar na conta' : 'Como usar minha conta'}</button>
   </Empty>;
 }
 

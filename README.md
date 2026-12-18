@@ -1,24 +1,33 @@
-# AltAmino Web v1.2.0
+# AltAmino Web v1.3.0
 
-Edição histórica baseada no ZIP 0.5.0. O Git mantém os fontes. O iniciador recompila a interface quando necessário.
+Cliente independente para ler comunidades, navegar em perfis e conversar pelo PC. A edição portátil e o site estático acessam o AltAmino pela internet. Não é necessário hospedar uma API própria nem configurar tokens do GitHub, da Vercel ou do AltAmino.
 
-Cliente independente para usar as comunidades e as conversas do AltAmino no navegador. A navegação lembra um fórum, com menu lateral, busca, lista de posts e espaço para as informações de cada comunidade.
+## Comece por aqui
 
-## Abrir no Windows
+- **PC**. Baixe [AltAmino-portatil.zip](docs/AltAmino-portatil.zip), extraia e abra **AltAmino.html** no navegador. Basta este arquivo para usar a interface. A conta e o chat exigem internet. Sua sessão termina quando você sai, fecha ou atualiza a aba.
+- **GitHub Pages**. Com o repositório no GitHub, em Settings → Pages, escolha Deploy from a branch, a branch *main* e a pasta */docs*. O site usa caminhos relativos, inclusive em um endereço com o nome do projeto. A consulta pública fica disponível sem login. O botão **Usar conta** oferece a edição portátil. O [GitHub desaconselha a coleta de senhas no Pages](https://docs.github.com/pt/pages/getting-started-with-github-pages/github-pages-limits).
+- **Site com login e chat**. Importe a raiz do projeto na Vercel ou sirva o conteúdo de *dist-static* em uma hospedagem HTTPS confiável. O arquivo *vercel.json* define o comando e a pasta de saída. As senhas vão diretamente ao AltAmino. Quem controla os arquivos publicados também controla a página de login. Escolha uma hospedagem em que confia.
+- **Chamadas**. Na edição estática, entre pelo aplicativo. A [conexão de sinalização](https://github.com/altamino/websocket/blob/7fcd897693325ae655be51d1827d2eea84aeaa68/helpers/middleware.py#L14-L20) precisa de cabeçalhos que o [WebSocket de uma página comum](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/WebSocket) não deixa definir. A versão anterior com servidor local continua disponível para testes no Windows.
 
-1. Tenha o [Node.js 22.12 ou superior](https://nodejs.org/) instalado.
-2. Extraia o ZIP inteiro e abra a pasta **AltAmino**.
-3. Clique duas vezes em **INICIAR.cmd**. A primeira execução usa a internet para instalar as dependências. Mantenha a janela do servidor aberta enquanto usa o site. Para desligar um servidor iniciado nessa janela, pressione **Ctrl+C**.
-4. O navegador abre o site automaticamente. Se ele não abrir, use o endereço mostrado na janela. O atalho reaproveita a mesma versão se ela já estiver aberta.
+Para usar o modo local opcional, instale [Node.js 22.12 ou superior](https://nodejs.org/) e execute *INICIAR.cmd*. Mantenha a janela aberta durante o uso. O iniciador confirma qual porta está disponível. O modo local tem uma sessão própria e chamadas experimentais. A compatibilidade com participantes do Android ainda requer uma chamada real.
 
-A porta padrão é [4318](http://127.0.0.1:4318/). Se houver uma versão anterior do AltAmino Web nessa porta, o iniciador usa [4319](http://127.0.0.1:4319/) para preservar a sessão anterior. As duas versões têm sessões e preferências separadas. Use o seu login no novo endereço.
+## Histórico recuperado
+
+| Marco | Pedido e origem |
+|---|---|
+| v1.0.0 | Primeiro site com comunidades, conta e chat. Reconstrução parcial com interface compilada preservada e servidor reconstituído da cópia compatível mais próxima. O código-fonte original da interface desta etapa não foi recuperado. |
+| v1.1.0 | Temas, abas, destaques e loja. Fontes do pacote 0.4.0. |
+| v1.2.0 | Posts, perfis, chat vertical, arte e controles de chamada. Fontes do pacote 0.5.0. |
+| v1.3.0 | Site estático, GitHub Pages e edição portátil. |
+
+As versões são marcos do Git reconstruídos a partir dos arquivos disponíveis. As datas do Git registram a recuperação. A numeração foi padronizada e os arquivos gerados podem ser recriados nas versões com os fontes completos.
 
 ## Visitar uma comunidade
 
 Use **Explorar** ou digite o nome na busca. O menu de preferências permite mudar o idioma das comunidades, o tema claro ou escuro e o modo compacto. A tecla **/** leva à busca.
 
-- **AltAmino Oficial PT** ([4318](http://127.0.0.1:4318/#c/138) ou [4319](http://127.0.0.1:4319/#c/138)) tem o tema azul e abre em **Destaques**. A página reúne os posts fixados, a capa principal, os destaques menores, as boas-vindas a novos membros, outros destaques e o feed recente.
-- **Anime** ([4318](http://127.0.0.1:4318/#c/139) ou [4319](http://127.0.0.1:4319/#c/139)) usa o próprio fundo verde e agrupa os destaques de outra forma.
+- **AltAmino Oficial PT** (caminho #c/138) tem o tema azul e abre em **Destaques**. A página reúne os posts fixados, a capa principal, os destaques menores, as boas-vindas a novos membros, outros destaques e o feed recente.
+- **Anime** (caminho #c/139) usa o próprio fundo verde e agrupa os destaques de outra forma.
 - A ordem, os títulos, a aba inicial e os módulos visíveis vêm da configuração de cada comunidade. A equipe de cada uma pode alterá-los. Use as setas ou deslize na faixa de abas em telas pequenas.
 - Abra **Níveis** no cabeçalho para ver os títulos e a reputação exigida. Clique em um membro da faixa de boas-vindas ou no autor de uma publicação aberta para consultar os dados disponíveis naquela comunidade.
 - Em **Salvos**, as referências ficam no perfil desse navegador. Veja [Privacidade](PRIVACY.md) antes de usar um computador compartilhado.
@@ -50,6 +59,10 @@ Abra **Chats** ou a aba de chats públicos de uma comunidade. Use **Abrir chat p
 
 No computador, a lista de conversas fica à esquerda, o papel de parede ocupa um quadro vertical e **Sobre a conversa** reúne a descrição, os participantes e as opções da sala. Em telas estreitas, abra os detalhes pela engrenagem.
 
+Na edição sem servidor, o navegador consulta a conversa aberta a cada 5 segundos enquanto ela estiver visível. A lista lateral é atualizada a cada 25 segundos. As tentativas ficam mais espaçadas em caso de erros. Ao chegar à última mensagem, o site pode marcá-la como lida. Os áudios de até um minuto exigem permissão para o microfone e suporte à codificação AAC do navegador. Algumas mídias dependem dos formatos compatíveis com seu dispositivo.
+
+### Recursos do modo local opcional
+
 - Fora de uma chamada, com o campo de mensagem vazio, o **microfone** abre a gravação de voz de até um minuto. Escolha **Gravar**, **Parar** e ouça a prévia. Você pode refazer, descartar ou enviar o áudio. A conversão para AAC usa o FFmpeg local. O reprodutor permite pausar, avançar e mudar a velocidade.
 - A **moeda** permite enviar Amino Coins ao anfitrião. Confira o destinatário, a quantidade e o saldo previsto antes de confirmar. O envio desconta moedas da sua conta e não pode ser desfeito.
 - O botão **+** reúne as opções do chat. Para entrar em uma chamada ativa, toque em **Entrar**. Você começa como ouvinte. Para falar, confirme sua participação ou aguarde a aprovação da sala. Depois, ligue o microfone se quiser. Use **Convidar membro** para escolher e confirmar um convite. O telefone vermelho desliga a chamada.
@@ -63,19 +76,26 @@ O site permite encaminhar denúncias. A área de análise para moderadores e a e
 
 ## Desenvolvimento
 
-Na pasta do projeto, rode os comandos no PowerShell.
+Na raiz do projeto, com Node.js 22.12 ou superior, use o terminal.
 
-```powershell
+~~~powershell
 npm.cmd ci
 npm.cmd run check
-```
+~~~
 
-O segundo comando executa os testes, verifica os tipos e cria a pasta `dist-web`. Para desenvolver, rode `npm.cmd run server` em uma janela e `npm.cmd run dev` em outra. O site de desenvolvimento usa a porta 5174 e encaminha a API para a porta 4318. Verifique se essa porta está livre antes de iniciar o ambiente de desenvolvimento.
+- *npm run dev* inicia o desenvolvimento do site estático em 127.0.0.1 na porta 5174.
+- *npm run build* cria *dist-static* para HTTPS. Só para esta compilação, é possível instalar com *npm ci --ignore-scripts*.
+- *npm run build:portable* gera o HTML e o ZIP em *dist-portable*.
+- *npm run build:pages* também atualiza *docs* e os hashes de integridade. Edite os fontes, depois gere os arquivos antes de enviar ao GitHub.
+- *npm run build:local* prepara *dist-web* para o modo opcional com *npm start*. Durante o desenvolvimento local, use *npm run server* e *npm run dev:local* em janelas separadas.
+- *npm run check* executa os testes, confere os tipos e verifica a integridade das compilações. Os testes de conta e envio usam respostas simuladas. Não substituem uma chamada com um participante Android.
 
-- [Implementação das comunidades e da loja](docs/COMUNIDADES.md)
-- [Recursos visuais do chat](docs/DESIGN.md)
-- [Chamadas](docs/CALL-UI.md)
-- [Compatibilidade do protocolo](docs/PROTOCOL.md)
-- [Direitos sobre os materiais de terceiros](THIRD_PARTY_NOTICES.md)
+A disponibilidade depende das permissões da comunidade, da validação da conta e da política de acesso entre sites do AltAmino. Os testes não autorizam transações reais.
 
-O código original usa a [licença MIT](LICENSE). O projeto foi preparado para uso local. O pacote não inclui contas, sessões, arquivos de captura ou chaves de implantação.
+## Referências
+
+- [Privacidade](PRIVACY.md) e [materiais de terceiros](THIRD_PARTY_NOTICES.md)
+- [Comunidades e loja](reference/COMUNIDADES.md)
+- [Recursos visuais do chat](reference/DESIGN.md)
+- [Chamadas do modo local](reference/CALL-UI.md)
+- [Protocolo do modo local](reference/PROTOCOL.md)

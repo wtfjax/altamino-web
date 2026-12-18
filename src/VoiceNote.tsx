@@ -4,6 +4,8 @@ import { RotateCcw, Square } from 'lucide-react';
 import { ApkIcon } from './NativePresentation';
 import { Dialog, Failure, Spinner } from './forum/shared';
 import { mediaFailure } from './media-errors.js';
+import { direct } from './runtime';
+import { voiceFormat } from './direct-voice';
 
 type Step = 'idle' | 'permission' | 'recording' | 'finishing' | 'ready' | 'sending' | 'unconfirmed';
 const formats = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'];
@@ -15,6 +17,10 @@ export function VoiceNote({ title, reply, close, send }: {
   title: string; reply?: string; close: () => void; send: (data: Blob) => Promise<void>;
 }) {
   const [step, change] = useState<Step>('idle');
+  const [supported, allow] = useState<boolean | undefined>(direct ? undefined : true);
+  useEffect(() => {
+    if (direct) void voiceFormat().then(value => allow(!!value)).catch(() => allow(false));
+  }, []);
   const [seconds, time] = useState(0);
   const [error, warn] = useState('');
   const [url, view] = useState('');
@@ -100,7 +106,8 @@ export function VoiceNote({ title, reply, close, send }: {
   return createPortal(<Dialog label="Mensagem de voz" className="aa-voice-note" close={close} locked={step === 'sending'}>
     <h2>Mensagem de voz</h2>
     <p dir="auto">{title}{reply && ' · Em resposta a ' + reply}</p>
-    {!type ? <Failure message="Este navegador não permite gravar áudio neste formato."/> : <>
+    {supported === undefined ? <Spinner/> : !supported ? <Failure message="Este navegador não consegue enviar áudio AAC. Envie uma mensagem de texto ou grave pelo aplicativo."/> :
+      !type ? <Failure message="Este navegador não permite gravar áudio neste formato."/> : <>
       {step === 'idle' && <p>Grave até 1 minuto. Você pode ouvir e regravar antes de enviar.</p>}
       {step === 'permission' && <p role="status">Aguardando permissão para usar o microfone…</p>}
       {(step === 'recording' || step === 'finishing') && <div className="aa-record-time">{clock(seconds)} <span>/ 1:00</span></div>}

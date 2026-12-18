@@ -1,11 +1,52 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { createRequire } from 'node:module';
+import { readFileSync, readdirSync } from 'node:fs';
 
-export default defineConfig({
-  plugins: [react()],
-  server: { host: '127.0.0.1', port: 5174, strictPort: true, proxy: { '/api': 'http://127.0.0.1:4318' } },
-  // Abas já abertas ainda podem importar chunks da compilação anterior.
-  // Cada nome tem hash de conteúdo: preservar os arquivos evita quebrar chamadas ao atualizar.
-  // A versão anterior pode continuar servindo dist/ durante a atualização.
-  build: { outDir: 'dist-web', chunkSizeWarningLimit: 650, emptyOutDir: false },
+const requireModule = createRequire(import.meta.url);
+function notices() {
+  const packages = ['react','react-dom','scheduler','lucide-react','fflate','@noble/hashes','buffer','base64-js','ieee754'];
+  const read = (file: string) => readFileSync(file, 'utf8').replace(/\r\n?/g,'\n');
+  return [read('LICENSE'),read('THIRD_PARTY_NOTICES.md'),...packages.map(name =>
+    name + '\n\n' + read('node_modules/' + name + '/LICENSE'))].join('\n\n');
+}
+function portableAssets() {
+  const files = readdirSync('public/apk').filter(name => /\.(png|gif)$/.test(name)).map(name => '/apk/' + name);
+  files.push('/altamino-oficial-pt.png');
+  return Object.fromEntries(files.map(path => [path,
+    'data:image/' + (path.endsWith('.gif') ? 'gif' : 'png') + ';base64,' + readFileSync('public' + path).toString('base64')]));
+}
+export default defineConfig(({ mode, command }) => {
+  const desktop = mode === 'desktop';
+  const portable = mode === 'portable';
+  const pages = mode === 'pages';
+  const csp = "default-src 'none'; script-src 'self'; worker-src blob: 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; media-src https: blob:; connect-src https://service.altamino.top https://media.altamino.top; base-uri 'none'; object-src 'none'; form-action 'none'";
+  return {
+    base: desktop ? '/' : './',
+    resolve: { alias: [{ find: /^buffer$/, replacement: requireModule.resolve('buffer/') }] },
+    define: { __PORTABLE_ASSETS__: portable ? JSON.stringify(portableAssets()) : 'undefined' },
+    plugins: [react(), {
+      name: 'static-policy',
+      generateBundle() {
+        if (!desktop) this.emitFile({ type:'asset', fileName:'AVISOS.txt', source:notices() });
+      },
+      transformIndexHtml(html: string) {
+        if (desktop || command !== 'build') return html;
+        return html.replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="' + csp + '">');
+      },
+    }],
+    server: {
+      host: '127.0.0.1', port: 5174, strictPort: true,
+      ...(desktop ? { proxy: { '/api': 'http://127.0.0.1:4318' } } : {}),
+    },
+    build: {
+      outDir: desktop ? 'dist-web' : portable ? 'dist-portable' : pages ? 'dist-pages' : 'dist-static',
+      // Keep chunks served to already open tabs of the optional desktop server.
+      emptyOutDir: !desktop, copyPublicDir: !portable, chunkSizeWarningLimit: portable ? 3500 : 650,
+      ...(portable ? {
+        modulePreload: false as const, cssCodeSplit: false,
+        rollupOptions: { output: { inlineDynamicImports: true, format: 'iife' as const } },
+      } : {}),
+    },
+  };
 });

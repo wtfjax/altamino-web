@@ -2,11 +2,17 @@
 
 O AltAmino Web é um cliente independente que roda no computador. A aplicação não mantém banco de usuários, não grava chamadas e não inclui serviços de análise de uso.
 
-## O que fica no computador
+## Site estático e edição portátil
+
+No GitHub Pages, o site mostra as áreas públicas e oferece o arquivo portátil. No HTML aberto pelo PC ou em uma hospedagem HTTPS compatível, o navegador envia o login ao AltAmino por HTTPS. O cliente não grava sua senha. O navegador pode oferecer salvá-la. A sessão fica na memória de um processo isolado da aba, por até oito horas. Sair, recarregar ou fechar a aba termina a sessão do cliente. Cada aba exige seu próprio login.
+
+O site busca novas mensagens periodicamente quando a conversa está visível. Ao chegar ao fim da conversa, a última mensagem pode ser marcada como lida. Os rascunhos do chat ficam na aba. As notas de voz são convertidas no navegador, se ele oferecer suporte. Nessas edições não há chamadas de áudio e vídeo.
+
+## Preferências e servidor local opcional
 
 - O navegador guarda tema, idioma, modo compacto e até 500 referências de posts salvos nesse perfil do navegador. Essa lista é local e não fica separada por conta. Em um PC compartilhado, remova os salvos ou limpe os dados do site antes de sair.
-- A senha passa pelo servidor local para autenticação no AltAmino. O cliente não a grava. Se o navegador oferecer salvar a senha, essa opção é gerenciada pelo navegador.
-- O identificador do AltAmino fica apenas na memória do servidor local. O navegador recebe um identificador aleatório de sessão em um cookie HttpOnly e SameSite Strict. A sessão local dura até oito horas, termina ao sair da conta ou quando o servidor é encerrado. Fechar a aba pode deixar a sessão ativa.
+- Somente no modo iniciado por INICIAR.cmd, a senha passa pelo servidor local para autenticação no AltAmino. O cliente não a grava. Se o navegador oferecer salvar a senha, essa opção é gerenciada pelo navegador.
+- Nesse modo, o identificador do AltAmino fica apenas na memória do servidor local. O navegador recebe um identificador aleatório de sessão em um cookie HttpOnly e SameSite Strict. A sessão local dura até oito horas, termina ao sair da conta ou quando o servidor é encerrado. Fechar a aba pode deixar a sessão ativa.
 - Se as versões das portas 4318 e 4319 estiverem abertas juntas, cada uma usa seu próprio identificador de sessão. Sair de uma não encerra a outra. O navegador mantém as preferências e os salvos separados por endereço.
 - A aplicação processa mensagens e mídia temporariamente. A conversão de áudio ocorre na memória com cache limitado por sessão, descartado ao sair. O navegador pode armazenar imagens e outros arquivos conforme as próprias configurações.
 
@@ -18,7 +24,7 @@ Ao publicar, curtir, comentar, enviar mensagens, convidar pessoas ou participar 
 
 - **Perfis.** A prévia usa dados disponíveis. Abrir o perfil completo da comunidade ou o global pode registrar uma visita em cada um.
 - **Reposts e revisão.** A prévia de um repost pede ao serviço um link do original. A confirmação cria um blog com crédito ao autor. Uma denúncia confirmada envia o motivo e os detalhes à moderação da comunidade.
-- **Áudio.** A prévia da gravação fica no navegador. Ao enviar, o servidor local converte a gravação na memória e encaminha o áudio ao AltAmino. Em chamadas, o serviço de mídia recebe o áudio ou o vídeo quando você liga o dispositivo correspondente.
+- **Áudio.** A prévia da gravação fica no navegador. Na edição com servidor local, ao enviar, o servidor converte a gravação na memória e encaminha o áudio ao AltAmino. Em chamadas, o serviço de mídia recebe o áudio ou o vídeo quando você liga o dispositivo correspondente.
 - **Moedas e cosméticos.** Compras e envios ao anfitrião descontam Amino Coins do saldo compartilhado. A aplicação de um balão em todos os chats de uma comunidade pode substituir as escolhas individuais.
 
 ## Cuidados

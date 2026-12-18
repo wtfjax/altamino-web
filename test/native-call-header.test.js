@@ -1,32 +1,16 @@
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import ts from 'typescript';
+import { createServer } from 'vite';
 
-const require = createRequire(import.meta.url);
-const react = pathToFileURL(require.resolve('react')).href;
-const runtime = pathToFileURL(require.resolve('react/jsx-runtime')).href;
-async function component(file, replacements = {}) {
-  const source = await readFile(new URL('../src/' + file, import.meta.url), 'utf8');
-  let compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  for (const [key, value] of Object.entries({ react, 'react/jsx-runtime': runtime, ...replacements })) {
-    compiled = compiled.replaceAll(`'${key}'`, JSON.stringify(value)).replaceAll(`"${key}"`, JSON.stringify(value));
-  }
-  return 'data:text/javascript;base64,' + Buffer.from(compiled).toString('base64');
-}
-// Renderiza os componentes reais, sem rede, microfone, câmera ou dados de usuário.
-const api = await component('api.ts');
-const presentation = await component('NativePresentation.tsx', {
-  './api': api, './presentation.js': new URL('../src/presentation.js', import.meta.url).href,
+// Carregue o mesmo TSX da aplicação sem ouvir uma porta nem iniciar uma sessão.
+const vite = await createServer({
+  configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true }, esbuild: { jsx: 'automatic' },
 });
-const moduleUrl = await component('NativeCallHeader.tsx', {
-  './NativePresentation': presentation, './call-roster.js': new URL('../src/call-roster.js', import.meta.url).href,
-});
-const { default: Header } = await import(moduleUrl);
+after(() => vite.close());
+const { default: Header } = await vite.ssrLoadModule('/src/NativeCallHeader.tsx');
 const users = [
   { channelUid: 1, joinRole: 1, isHost: true, userProfile: { uid: 'unit-host', nickname: 'Unit host' } },
   { channelUid: 2, joinRole: 1, userProfile: { uid: 'unit-speaker', nickname: 'Unit speaker' } },

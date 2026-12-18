@@ -1,7 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { rateLimit } from 'express-rate-limit';
 import { identifier, scope } from './protocol.js';
-import { ServiceError } from './upstream.js';
+import { ServiceError } from './http-client.js';
 import { safeThread } from './chat-model.js';
 import { registerRoomTools } from './chat-tools.js';
 import { registerProfiles } from './profiles.js';
@@ -59,7 +57,7 @@ function readCache() {
   return { read, forget: (client, key) => clients.get(client)?.delete(key), clear: client => clients.delete(client) };
 }
 
-export function registerForum(app, { viewer, session, guestFactory }) {
+export function registerForum(app, { viewer, session, guestFactory, rateLimit }) {
   let guest;
   const reader = req => viewer(req)?.client || (guest ??= guestFactory());
   const { read, forget, clear } = readCache();
@@ -156,8 +154,8 @@ export function registerForum(app, { viewer, session, guestFactory }) {
     return { path, post, community };
   }
 
-  const rememberContact = registerDirectChats(app, { session, info });
-  registerRoomTools(app, { session, info, pageOffset, rows });
+  const rememberContact = registerDirectChats(app, { session, info, rateLimit });
+  registerRoomTools(app, { session, info, pageOffset, rows, rateLimit });
   registerProfiles(app, { session, reader, info, read, pageOffset, rows, rememberContact });
   const releaseThemes = registerCommunityArt(app, { reader, info });
   registerSections(app, { reader, info, read, pageOffset, rows });
@@ -302,7 +300,7 @@ export function registerForum(app, { viewer, session, guestFactory }) {
     const plain = text => text.replace(/\[[^\]\n]*\]/g, '').replace(/\s+/g, ' ').trim();
     const title = 'Repost • ' + [...(plain(post.title) || 'Publicação de ' + plain(post.author.nickname))].slice(0, 145).join('');
     const credit = 'Publicação original de ' + (plain(post.author.nickname) || 'Membro') + '\n' + url;
-    const confirmation = randomUUID();
+    const confirmation = globalThis.crypto.randomUUID();
     const expires = Date.now() + 5 * 60_000;
     previews.set(client, { confirmation, path, title, credit, expires });
     res.json({ confirmation, title, credit, url });

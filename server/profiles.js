@@ -1,5 +1,5 @@
 import { scope, identifier } from './protocol.js';
-import { ServiceError } from './upstream.js';
+import { ServiceError } from './http-client.js';
 import { person, positiveId, postCard } from './forum-model.js';
 
 const unavailable = () => new ServiceError('Este perfil não está disponível.', 404);

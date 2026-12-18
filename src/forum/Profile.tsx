@@ -1,3 +1,4 @@
+import { artwork, canSignIn } from '../runtime';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, BadgeCheck, ChevronLeft, ChevronRight, Globe2, Images, Maximize2, MessageCircle, Sparkles } from 'lucide-react';
@@ -59,7 +60,7 @@ function ProfileChat({ person, close }: { person: Person; close: () => void }) {
   }
   return <>
     <button className="aa-pill aa-profile-contact" onClick={() => void open(false)} disabled={busy}>
-      {busy ? <Spinner/> : <img src="/apk/user_profile_chat_icon.png" width="21" height="21" alt=""/>}Conversar</button>
+      {busy ? <Spinner/> : <img src={artwork('/apk/user_profile_chat_icon.png')} width="21" height="21" alt=""/>}Conversar</button>
     {error && <Failure message={error}/>}
     {confirm && <Dialog label="Convidar para conversar" close={() => ask(false)} locked={busy}>
       <h2>Convidar para conversar?</h2>
@@ -140,7 +141,7 @@ function ProfileBody({ person: p, close, visited, canChat, onVisit, busy, failur
           {own && !local && <button className="aa-pill" onClick={() => { close(); navigate('#minhas'); }}>Minhas comunidades</button>}
           {canChat && <ProfileChat person={p} close={close}/>}
           {canVisit && !visited && <button className="aa-pill aa-profile-main" onClick={() => visit(p.ndcId || 0)}>
-            {profile ? 'Visitar perfil' : 'Entrar para ver o perfil completo'}</button>}
+            {profile ? 'Visitar perfil' : canSignIn ? 'Entrar para ver o perfil completo' : 'Como ver o perfil completo'}</button>}
           {canVisit && local && !!profile && <button className="aa-pill" onClick={() => visit(0)}><Globe2 size={15}/>Perfil global</button>}
           {canVisit && !!profile && <small>{visited ? 'Abrir o perfil global também pode registrar uma visita.' : 'O AltAmino pode registrar sua visita ao abrir o perfil.'}</small>}
         </>}

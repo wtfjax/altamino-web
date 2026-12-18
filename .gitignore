@@ -17,3 +17,7 @@ coverage/
 .envrc
 .npmrc
 credentials*.json
+dist-static/
+dist-portable/
+dist-pages/
+*.bundle

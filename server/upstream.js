@@ -3,15 +3,11 @@ import WebSocket from 'ws';
 import { randomUUID } from 'node:crypto';
 import { createDeviceId, signMessage, scope, rtcCredentials, presenterPolicy, WS_TYPES } from './protocol.js';
 
-const API = 'https://service.altamino.top/api/v1';
+import { HttpClient, ServiceError } from './http-client.js';
+export { ServiceError } from './http-client.js';
+
 // Valor retornado por ApiService.userAgent no próprio APK.
 const USER_AGENT = 'Apple iPhone13,1 iOS v16.5 Main/3.20.0';
-
-export class ServiceError extends Error {
-  constructor(message, status = 502, code = undefined) {
-    super(message); this.status = status; this.code = code;
-  }
-}
 
 export class AltAmino extends EventEmitter {
   constructor({ fetchImpl = fetch, WebSocketImpl = WebSocket, rtcTransport = 'livekit' } = {}) {
@@ -37,70 +33,9 @@ export class AltAmino extends EventEmitter {
     this.approvals = new Map();
   }
 
-  headers() {
-    return {
-      'User-Agent': USER_AGENT,
-      NDCDEVICEID: this.deviceId,
-      NDCLANG: 'pt',
-      'Accept-Language': 'pt-BR',
-      // O APK 3.4.33730 envia este cabeçalho; seus participantes usam a ponte LiveKit.
-      ...(this.rtcTransport === 'livekit' ? { 'X-Kioraa-RTC': 'livekit/1' } : {}),
-      'X-AltAmino-Reactions': '1',
-      ...(this.sid ? { NDCAUTH: `sid=${this.sid}`, AUID: this.auid || this.profile?.uid } : {}),
-    };
-  }
-
-  async request(path, { method = 'GET', body, raw, contentType } = {}) {
-    if (!/^\/(?:g|x\d+)\/s(?:\/|$)/.test(path) || path.includes('..')) {
-      throw new ServiceError('Rota inválida.', 400);
-    }
-    const data = raw || (body ? JSON.stringify({ ...body, timestamp: Date.now() }) : undefined);
-    const headers = this.headers();
-    if (data !== undefined) {
-      headers['Content-Type'] = contentType || 'application/json; charset=utf-8';
-      headers['NDC-MSG-SIG'] = signMessage(data);
-    }
-    let response;
-    try {
-      response = await this.fetch(API + path, {
-        method, headers, body: data, redirect: 'error', signal: AbortSignal.timeout(20000),
-      });
-    } catch {
-      throw new ServiceError('Não foi possível conectar ao serviço do AltAmino. Tente novamente.');
-    }
-    const text = await response.text();
-    const maintenance = () => new ServiceError('O AltAmino está em manutenção. Tente novamente em alguns minutos.', 503);
-    let result;
-    try { result = JSON.parse(text); } catch {
-      if (response.status === 503) throw maintenance();
-      throw new ServiceError('O serviço retornou uma resposta inesperada.');
-    }
-    const code = Number(result['api:statuscode'] || 0);
-    if (!response.ok || code !== 0) {
-      // Nunca repassar o corpo completo: autenticação pode conter dados sensíveis.
-      const message = typeof result['api:message'] === 'string'
-        ? result['api:message'].slice(0, 350) : 'O AltAmino recusou a solicitação.';
-      if (response.status === 503 || /^maintenance\b|servers are being upgraded/i.test(message)) throw maintenance();
-      throw new ServiceError(message, path.endsWith('/auth/login') || code === 105 ? 401 : 502, code || response.status);
-    }
-    return result;
-  }
-
-  async login(email, password) {
-    const data = await this.request('/g/s/auth/login', {
-      method: 'POST', body: {
-        email, secret: `0 ${password}`, deviceID: this.deviceId,
-        clientType: 100, action: 'normal', v: 2,
-      },
-    });
-    if (!data.sid || !data.userProfile?.uid) {
-      throw new ServiceError('O serviço não devolveu uma sessão válida. Pode ser necessário concluir a verificação no aplicativo.');
-    }
-    this.sid = data.sid;
-    this.profile = data.userProfile;
-    this.auid = data.auid || data.userProfile.uid;
-    return this.profile;
-  }
+  headers() { return { ...HttpClient.prototype.headers.call(this), 'User-Agent': USER_AGENT }; }
+  request(path, options) { return HttpClient.prototype.request.call(this, path, options); }
+  login(email, password) { return HttpClient.prototype.login.call(this, email, password); }
 
   async connect() {
     if (this.closed) throw new ServiceError('Sessão encerrada.', 401);

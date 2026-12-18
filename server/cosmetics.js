@@ -1,5 +1,6 @@
+import { Buffer } from 'buffer';
 import { unzipSync } from 'fflate';
-import { ServiceError } from './upstream.js';
+import { ServiceError } from './http-client.js';
 
 const MAX_ZIP = 8 * 1024 * 1024;
 const MAX_EXPANDED = 20 * 1024 * 1024;
@@ -58,7 +59,7 @@ export class CosmeticPackages {
     finally { this.pending.delete(url); }
   }
   async download(url) {
-    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15000) });
+    const response = await fetch(url, { redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
     if (!response.ok || !response.body) throw new ServiceError('Recurso visual indisponível.', 502);
     const chunks = []; let size = 0;
     if (Number(response.headers.get('content-length')) > MAX_ZIP) { await response.body.cancel(); throw new ServiceError('Pacote visual muito grande.', 413); }

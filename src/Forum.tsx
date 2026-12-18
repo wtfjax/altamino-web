@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowUp, CheckCircle2, MessageCircle, X } from 'lucide-react';
+import { direct, canSignIn } from './runtime';
 import { api, ApiError, setCsrf } from './api';
 import { clearVisualCache } from './NativePresentation';
 import type { Profile } from './types';
@@ -152,7 +153,7 @@ export default function Forum() {
         currentSession.current = user.csrf; setCsrf(user.csrf); setProfile(user.profile);
       }
       if (new URLSearchParams(location.search).has('chatLink')) navigate('#chats');
-    }).catch(() => { if (!controller.signal.aborted) alert('Não foi possível verificar a sessão. Confira o servidor local.'); })
+    }).catch(() => { if (!controller.signal.aborted) alert(direct ? 'Não foi possível iniciar a conexão direta. Atualize a página ou tente outro navegador.' : 'Não foi possível verificar a sessão. Confira o servidor local.'); })
       .finally(() => { if (!controller.signal.aborted) check(false); });
     window.addEventListener('aa-session-ended', expired);
     return () => { controller.abort(); window.removeEventListener('aa-session-ended', expired); };
@@ -160,7 +161,7 @@ export default function Forum() {
   useEffect(() => {
     // Only a notification crosses tabs. Each tab reads its current identity
     // from the same-origin server, never from web storage or message data.
-    const channel = 'BroadcastChannel' in window ? new BroadcastChannel('aa.web.session') : null;
+    const channel = !direct && 'BroadcastChannel' in window ? new BroadcastChannel('aa.web.session') : null;
     sessionChannel.current = channel;
     let controller: AbortController | undefined;
     async function sync() {
@@ -302,7 +303,7 @@ export default function Forum() {
         <div className="aa-center">
           {route.page === 'salvos' ? <Saved remove={removeSaved}/> : route.page === 'minhas' ?
             checking ? <Loading/> : !profile ? <Empty title="Seu feed de comunidades">
-              <button className="aa-pill aa-primary" onClick={() => login('mine')}>Entrar na conta</button>
+              <button className="aa-pill aa-primary" onClick={() => login('mine')}>{canSignIn ? 'Entrar na conta' : 'Como usar a conta'}</button>
             </Empty> : <><div className="aa-title-row"><h1>Meu feed</h1><a className="aa-link" href="#explorar">Explorar</a></div>
               {member.error && <Failure message={member.error} retry={member.retry}/>}
               <Stream source="joined" revision={revision}/></> :
@@ -326,8 +327,8 @@ export default function Forum() {
     {drawer && <Dialog label="Navegação" close={() => openDrawer(false)} className="aa-drawer"><Sidebar {...sidebar} close={() => openDrawer(false)}/></Dialog>}
     {route.overlay.post && <Reader key={route.overlay.post + session} id={route.overlay.post} jump={route.overlay.jump} revision={revision} close={route.close}/>}
     {route.overlay.page === 'chats' && !checking && !profile && !loginFor && <Dialog label="Chats" close={route.close}>
-      <MessageCircle size={34}/><h2>Suas conversas</h2><p>Entre para acessar as conversas do AltAmino.</p>
-      <button className="aa-pill aa-primary aa-block" onClick={() => login('chat')}>Entrar na conta</button>
+      <MessageCircle size={34}/><h2>Suas conversas</h2><p>{canSignIn ? 'Entre para acessar as conversas do AltAmino.' : 'A edição portátil permite trocar mensagens no PC.'} {direct && 'Para chamadas, use o aplicativo.'}</p>
+      <button className="aa-pill aa-primary aa-block" onClick={() => login('chat')}>{canSignIn ? 'Entrar na conta' : 'Como usar a conta'}</button>
     </Dialog>}
     {profile && (started || inChat) && <section className="aa-chat" aria-label="Chats" hidden={!inChat}>
       <div className="aa-chat-top"><button className="aa-pill" onClick={route.close}><ArrowLeft size={17}/>Voltar ao feed</button>
